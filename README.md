@@ -33,15 +33,25 @@ npm run build
 npm start              # http://localhost:3000, Swagger UI at /docs
 ```
 
-`npm run dev` starts with auto-reload. The app **refuses to start without authentication
-configured**: `.env.example` disables it explicitly for local use; in production configure
-`API_KEY_HASHES` (see [docs/CONFIGURATION.md](docs/CONFIGURATION.md)). With Docker
-(production mode, non-root):
+`npm start` runs the compiled code in `dist/`, so run `npm run build` first, and again after
+changing the code. `npm run dev` runs the TypeScript directly with auto-reload, no build
+needed. The app **refuses to start without authentication configured**: `.env.example`
+disables it explicitly for local use; in production configure `API_KEY_HASHES` (see
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md)). With Docker (production mode, non-root):
 
 ```bash
 docker build -t ionixx-order-splitter .
 docker run --rm -p 3000:3000 -e API_KEY_HASHES="partner-a:<sha256-hex>" ionixx-order-splitter
 ```
+
+Common problems when running locally:
+
+| You see                                                   | Cause                                                                         | Fix                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Cannot find module '.../dist/server.js'`                 | The app has not been built (or `dist/` was deleted)                           | `npm run build`, then `npm start` (or use `npm run dev`) |
+| `Invalid configuration: API_KEYS: no API keys configured` | No `.env` file and no keys set                                                | `cp .env.example .env`                                   |
+| `You installed esbuild for another platform`              | `node_modules` was installed on another OS (e.g. copied from Linux or Docker) | `rm -rf node_modules && npm ci`                          |
+| Install warnings or errors on an older Node.js            | Node.js older than 22                                                         | `nvm use` (reads `.nvmrc`), then `npm ci`                |
 
 ## API at a glance
 
