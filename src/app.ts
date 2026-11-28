@@ -1,3 +1,15 @@
+/**
+ * Builds the Express application. Start here to see how the codebase fits together:
+ *
+ *   HTTP layer      routes/ -> middlewares/ -> controllers/ -> validators/
+ *   business logic  services/ + domain/   (depends only on interfaces; no Express imports)
+ *   infrastructure  repositories/ + lib/  (in-memory storage, clock, logger, ...)
+ *
+ * createApp is the composition root: the ONLY place where concrete classes are chosen
+ * and passed in. To swap an implementation (e.g. a database-backed OrderRepository or a
+ * holiday-aware MarketScheduler) change it here, or pass it via AppDependencies in tests.
+ * Architecture diagrams: docs/ARCHITECTURE.md.
+ */
 import { randomUUID } from 'node:crypto';
 import express, { type Express } from 'express';
 import type { AppConfig } from './config/app.config';
@@ -67,16 +79,20 @@ export const createApp = (config: AppConfig, deps: AppDependencies = {}): Expres
   // taken from X-Forwarded-For. 0 means "no proxy": the header is ignored and cannot be spoofed.
   app.set('trust proxy', config.http.trustProxyHops === 0 ? false : config.http.trustProxyHops);
 
-  app.use(apiSecurityHeaders());
-  app.use(connectionDrain(lifecycle));
-  app.use(requestId());
-  app.use(responseTimeLogger(logger));
+  // Global middleware, in this order for every request:
+  app.use(apiSecurityHeaders()); // helmet: CSP, HSTS, nosniff, ...
+  app.use(connectionDrain(lifecycle)); // during shutdown: ask clients to reconnect elsewhere
+  app.use(requestId()); // X-Request-Id: ties a response to its log line
+  app.use(responseTimeLogger(logger)); // one log line per request with durationMs
   // No global body parser: request bodies are parsed only on routes that accept them,
   // AFTER rate limiting and authentication (see order.routes.ts), so anonymous or
   // throttled clients cannot make the server buffer and parse bodies.
 
+  // Public routes: probes and API docs need no API key.
   app.use('/health', recordMountPath(), createHealthRouter(lifecycle, clock));
   app.use('/docs', recordMountPath(), docsSecurityHeaders(), createDocsRouter(config));
+  // Order API: per-IP limit BEFORE auth (cheap rejection of floods), per-partner quota
+  // AFTER auth (needs the partner id). Order matters; see docs/PRODUCTION.md.
   app.use(
     '/api/v1/orders',
     recordMountPath(),
@@ -87,6 +103,7 @@ export const createApp = (config: AppConfig, deps: AppDependencies = {}): Expres
     createOrderRouter(new OrderController(orderService), idempotencyStore, audit, logger),
   );
 
+  // Must stay last: unknown paths -> 404, then every error -> one JSON error format.
   app.use(notFound());
   app.use(errorHandler(logger));
 

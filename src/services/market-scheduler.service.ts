@@ -31,6 +31,7 @@ export interface MarketScheduler {
   nextExecution(requestedAt: Date): OrderExecution;
 }
 
+/** Luxon weekdays are 1 (Monday) to 7 (Sunday), so weekday < 6 means Monday to Friday. */
 const SATURDAY = 6;
 
 /**

@@ -14,6 +14,7 @@ export interface OrderUseCases {
   listOrders(partnerId: string, query: ListOrdersQuery): Promise<OrderPage>;
 }
 
+/** Collaborators injected by createApp (src/app.ts); tests pass fakes. */
 export interface OrderServiceDependencies {
   readonly repository: OrderRepository;
   readonly calculator: PortfolioCalculator;
@@ -31,6 +32,10 @@ export interface OrderServiceDependencies {
 export class OrderService implements OrderUseCases {
   constructor(private readonly deps: OrderServiceDependencies) {}
 
+  /**
+   * Calculate the split, reject it if nothing would trade, schedule it, store it.
+   * `command` is already validated (see validators/order.validator.ts).
+   */
   async createOrder(partnerId: string, command: CreateOrderCommand): Promise<Order> {
     const calculation = this.deps.calculator.calculate(command);
 
@@ -78,6 +83,7 @@ export class OrderService implements OrderUseCases {
     return order;
   }
 
+  /** The partner's own orders, newest first, paged and optionally filtered by type. */
   listOrders(partnerId: string, query: ListOrdersQuery): Promise<OrderPage> {
     return this.deps.repository.list({ partnerId, ...query });
   }

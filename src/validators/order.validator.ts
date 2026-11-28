@@ -58,6 +58,7 @@ const portfolioItemSchema = z.strictObject(
   { error: strictObjectError(PORTFOLIO_ITEM_FIELDS, 'an object with symbol and allocation') },
 );
 
+/** POST /api/v1/orders body: every problem is reported at once (see validators/parse.ts). */
 export const createOrderSchema = z
   .strictObject(
     {
@@ -125,6 +126,7 @@ const pageSizeMessage = `must be an integer from 1 to ${ORDER_LIMITS.maxPageSize
 
 const offsetMessage = 'must be an integer of 0 or more';
 
+/** GET /api/v1/orders query: limit (1-100, default 20), offset (default 0), optional orderType. */
 export const listOrdersQuerySchema = z.strictObject(
   {
     limit: digitsInteger(1, ORDER_LIMITS.maxPageSize, pageSizeMessage).default(
@@ -142,6 +144,7 @@ export const toListOrdersQuery = (
   parsed: z.output<typeof listOrdersQuerySchema>,
 ): ListOrdersQuery => parsed;
 
+/** GET /api/v1/orders/:orderId path parameter: must be a UUID. */
 export const orderIdParamSchema = z.object({
   orderId: z.uuid({
     error: 'must be a valid order id (UUID), as returned when the order was created',

@@ -6,8 +6,11 @@ import { resolvePrice } from './price-resolver';
 import { calculateQuantity } from './quantity-calculator';
 
 export interface OrderCalculatorOptions {
+  /** Price used when the partner sends no marketPrice (DEFAULT_STOCK_PRICE, $100). */
   readonly defaultStockPrice: string;
+  /** Decimal places for share quantities (QUANTITY_PRECISION, 0-10, default 3). */
   readonly quantityPrecision: number;
+  /** Decimal places for money: 2 = cents (USD). */
   readonly moneyPrecision: number;
 }
 

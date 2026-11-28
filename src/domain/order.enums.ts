@@ -1,3 +1,4 @@
+/** BUY and SELL use the same value-based split; the amount is what to buy or sell. */
 export const ORDER_TYPES = ['BUY', 'SELL'] as const;
 export type OrderType = (typeof ORDER_TYPES)[number];
 

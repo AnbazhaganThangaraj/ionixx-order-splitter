@@ -9,6 +9,14 @@ export interface QuantityResult {
   readonly residualAmount: Decimal;
 }
 
+/**
+ * Shares one stock can be bought (or sold) for its allocated amount.
+ *
+ * Example (precision 3, cents): amount 600.00 at price 187.43
+ *   600 / 187.43 = 3.20119... -> 3.201 shares (rounded DOWN)
+ *   3.201 x 187.43 = 599.96   -> estimatedValue
+ *   600.00 - 599.96 = 0.04    -> residualAmount (uninvested cash)
+ */
 export const calculateQuantity = (
   amount: Decimal,
   price: Decimal,

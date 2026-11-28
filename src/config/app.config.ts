@@ -1,3 +1,13 @@
+/**
+ * Application configuration: reads environment variables (and .env, loaded in server.ts),
+ * validates them with Zod, and returns one typed, read-only AppConfig.
+ *
+ * - Every setting is documented in docs/CONFIGURATION.md; .env.example has local defaults.
+ * - Invalid values stop startup with a list of every problem (fail fast).
+ * - Authentication fails closed: no API keys and no explicit AUTH_DISABLED=true -> refuse
+ *   to start; AUTH_DISABLED is refused in production.
+ * Nothing else reads process.env: the rest of the code receives AppConfig.
+ */
 import { z } from 'zod';
 import { hashApiKey } from '../lib/crypto';
 import { minutesSinceMidnight, parseTimeOfDay } from '../lib/time-of-day';
@@ -170,6 +180,7 @@ const envSchema = z
     }
   });
 
+/** Validated settings, grouped by concern; passed to createApp and the server. */
 export interface AppConfig {
   readonly port: number;
   readonly nodeEnv: 'development' | 'test' | 'production';
@@ -210,6 +221,7 @@ export interface AppConfig {
   };
 }
 
+/** Thrown by loadConfig when settings are invalid; server.ts prints it and exits with 1. */
 export class ConfigError extends Error {
   constructor(public readonly issues: string[]) {
     super(`Invalid configuration:\n  - ${issues.join('\n  - ')}`);
@@ -225,6 +237,7 @@ const withoutEmptyValues = (env: NodeJS.ProcessEnv): Record<string, string> =>
     ),
   );
 
+/** Validates `env` (process.env by default; tests pass their own) into an AppConfig. */
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
   const result = envSchema.safeParse(withoutEmptyValues(env));
   if (!result.success) {

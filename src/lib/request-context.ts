@@ -6,9 +6,11 @@
  */
 type Locals = Record<string, unknown>;
 
+/** Request id set by the requestId middleware ('unknown' if absent). */
 export const getRequestId = (locals: Locals): string =>
   typeof locals.requestId === 'string' ? locals.requestId : 'unknown';
 
+/** Authenticated partner id; throws if the route is not behind apiKeyAuth. Use in order handlers. */
 export const getPartnerId = (locals: Locals): string => {
   if (typeof locals.partnerId !== 'string') {
     // Programming error: route mounted without apiKeyAuth.
@@ -17,5 +19,6 @@ export const getPartnerId = (locals: Locals): string => {
   return locals.partnerId;
 };
 
+/** Partner id if authenticated yet, else undefined. Use where auth may not have run (logs, errors). */
 export const findPartnerId = (locals: Locals): string | undefined =>
   typeof locals.partnerId === 'string' ? locals.partnerId : undefined;

@@ -1,3 +1,16 @@
+/**
+ * Process entry point (`npm start` runs the compiled dist/server.js).
+ *
+ * Responsibilities, in order:
+ *  1. load and validate configuration (.env + environment), exiting with code 1 if invalid;
+ *  2. build the Express app via createApp (src/app.ts) and start listening;
+ *  3. handle shutdown: SIGTERM/SIGINT drain gracefully and exit 0; unhandled
+ *     rejections / uncaught exceptions drain briefly and exit 1.
+ *
+ * Restarting after a crash is the orchestrator's job (Docker restart policy, Kubernetes);
+ * nothing here restarts the process. Everything request-related lives in createApp,
+ * so tests can build the app without opening a port.
+ */
 import 'dotenv/config';
 import { createApp } from './app';
 import { ConfigError, loadConfig } from './config/app.config';

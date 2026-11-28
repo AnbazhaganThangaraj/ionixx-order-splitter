@@ -1,3 +1,11 @@
+/**
+ * The OpenAPI 3.1 document served at /docs.
+ *
+ * Built from the same constants the code uses (order types, limits, error codes,
+ * idempotency key pattern, body limit, configured precision and default price), so the
+ * docs cannot drift from the implementation. tests/contract/openapi-contract.test.ts
+ * checks real responses against it and fails if any documented response is never produced.
+ */
 import type { AppConfig } from '../config/app.config';
 import {
   EXECUTION_REASONS,

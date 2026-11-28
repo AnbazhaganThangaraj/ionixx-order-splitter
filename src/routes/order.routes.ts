@@ -8,6 +8,15 @@ import type { Logger } from '../lib/logger';
 import type { IdempotencyStore } from '../repositories/idempotency.store';
 import { JSON_BODY_LIMIT } from '../lib/http-limits';
 
+/**
+ * Order endpoints, mounted at /api/v1/orders:
+ *
+ *   POST /           create a split order        -> 201 + Location
+ *   GET  /           the partner's order history -> 200 (limit, offset, orderType)
+ *   GET  /:orderId   one order                   -> 200, or 404 (also for another partner's order)
+ *
+ * Any other method on these paths gets 405 + Allow. Validation happens in the controller.
+ */
 export const createOrderRouter = (
   controller: OrderController,
   idempotencyStore: IdempotencyStore,

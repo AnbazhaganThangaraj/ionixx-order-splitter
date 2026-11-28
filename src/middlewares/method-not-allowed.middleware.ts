@@ -6,8 +6,15 @@ import { AppError } from '../errors/app-error';
  * unsupported method gets 405 + Allow (RFC 9110) instead of a misleading 404.
  * OPTIONS is answered with 204 + Allow (no CORS: this API is server-to-server).
  */
+/** Full path for the error message, e.g. /api/v1/orders/123. */
 const routePath = (baseUrl: string, path: string): string =>
   `${baseUrl}${path === '/' ? '' : path}` || '/';
+
+/**
+ * Mounted with router.all() after a path's real handlers: a known path called with an
+ * unsupported method gets 405 + Allow (RFC 9110) instead of a misleading 404.
+ * OPTIONS is answered with 204 + Allow (no CORS: this API is server-to-server).
+ */
 
 export const methodNotAllowed = (allowed: readonly string[]): RequestHandler => {
   const methods = allowed.includes('GET') ? [...allowed, 'HEAD'] : [...allowed];

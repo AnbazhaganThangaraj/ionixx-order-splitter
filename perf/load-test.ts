@@ -76,6 +76,9 @@ const startServer = (): Promise<ChildProcess> =>
       env: {
         PATH: process.env.PATH ?? '',
         NODE_ENV: 'production',
+        // Set explicitly so a local .env (AUTH_DISABLED=true for development) cannot leak in:
+        // the server loads .env only for variables not already set here.
+        AUTH_DISABLED: 'false',
         PORT: String(PORT),
         LOG_LEVEL: 'info',
         API_KEYS: `perf:${API_KEY}`,
