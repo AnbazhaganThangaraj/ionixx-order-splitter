@@ -1,8 +1,8 @@
-import { OrderNotExecutableError, OrderNotFoundError } from '../../../src/domain/errors';
-import type { CreateOrderCommand } from '../../../src/domain/order.commands';
-import type { Order, OrderExecution } from '../../../src/domain/order.types';
-import { Decimal } from '../../../src/lib/decimal';
-import type { AuditLog } from '../../../src/lib/audit';
+import { OrderNotExecutableError, OrderNotFoundError } from '../../../src/errors/order.errors';
+import type { CreateOrderCommand } from '../../../src/types/order.commands';
+import type { Order, OrderExecution } from '../../../src/types/order.types';
+import { Decimal } from '../../../src/utils/decimal';
+import type { AuditLog } from '../../../src/utils/logger';
 import type { OrderPage, OrderRepository } from '../../../src/repositories/order.repository';
 import type { MarketScheduler } from '../../../src/services/market-scheduler.service';
 import {

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { AppLifecycle } from '../../src/lib/lifecycle';
+import { AppLifecycle } from '../../src/utils/process';
 import { buildTestApp } from '../helpers/test-app';
 
 describe('Health checks', () => {

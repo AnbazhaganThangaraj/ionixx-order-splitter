@@ -65,9 +65,9 @@ flowchart TB
         svc["OrderService<br/>implements OrderUseCases"]
     end
 
-    subgraph domain["Domain"]
-        types["Commands, Order, enums"]
-        derrors["Domain errors<br/>OrderNotFound, OrderNotExecutable"]
+    subgraph domain["Shared types and errors"]
+        types["src/types<br/>Commands, Order, enums"]
+        derrors["src/errors/order.errors<br/>OrderNotFound, OrderNotExecutable"]
     end
 
     subgraph ports["Ports (interfaces)"]
@@ -128,10 +128,10 @@ flowchart TD
     pql -- ok --> method{Method}
 
     method -- GET --> getC["OrderController.list / getById"]
-    method -- POST --> rj{"requireJson"}
+    method -- POST --> rj{"jsonBody<br/>Content-Type JSON?"}
     method -- other --> e405["405 + Allow"]
     rj -- "not JSON" --> e415["415 UNSUPPORTED_MEDIA_TYPE"]
-    rj -- ok --> parse{"express.json<br/>100 kb limit"}
+    rj -- ok --> parse{"jsonBody<br/>parse, 100 kb limit"}
     parse -- "bad / too large" --> e400["400 INVALID_JSON / 413"]
     parse -- ok --> idem{"idempotency<br/>Idempotency-Key?"}
     idem -- "replay" --> replay["stored 201<br/>Idempotent-Replayed: true"]

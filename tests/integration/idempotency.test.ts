@@ -1,5 +1,5 @@
 import request from 'supertest';
-import type { Order } from '../../src/domain/order.types';
+import type { Order } from '../../src/types/order.types';
 import { InMemoryOrderRepository } from '../../src/repositories/in-memory-order.repository';
 import { briefExampleRequest } from '../fixtures/orders';
 import { buildTestApp } from '../helpers/test-app';

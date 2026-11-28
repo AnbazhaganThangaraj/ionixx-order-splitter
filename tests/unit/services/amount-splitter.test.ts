@@ -1,4 +1,4 @@
-import { Decimal } from '../../../src/lib/decimal';
+import { Decimal } from '../../../src/utils/decimal';
 import { splitAmount } from '../../../src/services/amount-splitter';
 
 const split = (total: string, percents: string[]): string[] =>

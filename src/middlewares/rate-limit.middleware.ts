@@ -3,8 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import type { AppConfig } from '../config/app.config';
 import { AppError } from '../errors/app-error';
 import type { ErrorCode } from '../errors/error-codes';
-import type { AuditLog } from '../lib/audit';
-import { findPartnerId, getPartnerId, getRequestId } from '../lib/request-context';
+import type { AuditLog } from '../utils/logger';
+import { findPartnerId, getPartnerId, getRequestId } from '../utils/http';
 
 export type RateLimitOptions = AppConfig['http']['rateLimit'];
 

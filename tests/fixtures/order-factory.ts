@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { OrderType } from '../../src/domain/order.enums';
-import type { Order } from '../../src/domain/order.types';
+import type { OrderType } from '../../src/types/order.enums';
+import type { Order } from '../../src/types/order.types';
 
 export const makeOrder = (overrides: Partial<Order> & { orderType?: OrderType } = {}): Order => ({
   orderId: randomUUID(),

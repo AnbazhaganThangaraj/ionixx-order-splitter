@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import { createApp, type AppDependencies } from '../../src/app';
 import { loadConfig } from '../../src/config/app.config';
-import { createLogger } from '../../src/lib/logger';
+import { createLogger } from '../../src/utils/logger';
 
 export interface LogEntry {
   level: number;

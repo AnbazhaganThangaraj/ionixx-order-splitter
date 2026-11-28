@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { createLogger } from '../../src/lib/logger';
+import { createLogger } from '../../src/utils/logger';
 import { briefExampleRequest } from '../fixtures/orders';
 import { buildTestApp } from '../helpers/test-app';
 

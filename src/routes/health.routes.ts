@@ -1,7 +1,7 @@
 import { type RequestHandler, Router } from 'express';
-import type { Clock } from '../lib/clock';
-import type { AppLifecycle } from '../lib/lifecycle';
-import { methodNotAllowed } from '../middlewares/method-not-allowed.middleware';
+import type { Clock } from '../utils/time';
+import type { AppLifecycle } from '../utils/process';
+import { methodNotAllowed } from '../middlewares/error.middleware';
 
 /**
  * - GET /health/live  liveness: the process is up (restart it if this fails)

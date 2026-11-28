@@ -2,9 +2,9 @@ import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import type { AppConfig } from '../config/app.config';
 import { AppError } from '../errors/app-error';
-import type { AuditLog } from '../lib/audit';
-import { sha256 } from '../lib/crypto';
-import { getRequestId } from '../lib/request-context';
+import type { AuditLog } from '../utils/logger';
+import { sha256 } from '../utils/crypto';
+import { getRequestId } from '../utils/http';
 
 export const API_KEY_HEADER = 'x-api-key';
 

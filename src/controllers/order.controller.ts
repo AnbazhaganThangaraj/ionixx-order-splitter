@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { getPartnerId } from '../lib/request-context';
+import { getPartnerId } from '../utils/http';
 import type { OrderUseCases } from '../services/order.service';
 import {
   createOrderSchema,

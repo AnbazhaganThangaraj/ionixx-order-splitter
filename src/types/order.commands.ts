@@ -1,4 +1,4 @@
-import type { Decimal } from '../lib/decimal';
+import type { Decimal } from '../utils/decimal';
 import type { Currency, OrderType } from './order.enums';
 
 /**

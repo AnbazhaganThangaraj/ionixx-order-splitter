@@ -1,5 +1,5 @@
 import { ConfigError, loadConfig } from '../../../src/config/app.config';
-import { hashApiKey } from '../../../src/lib/crypto';
+import { hashApiKey } from '../../../src/utils/crypto';
 
 /** Auth must be configured explicitly; most tests here are about other settings. */
 const load = (env: Record<string, string>) =>

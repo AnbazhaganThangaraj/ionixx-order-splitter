@@ -1,4 +1,4 @@
-import { Decimal } from '../../../src/lib/decimal';
+import { Decimal } from '../../../src/utils/decimal';
 import { calculateQuantity } from '../../../src/services/quantity-calculator';
 
 const calc = (amount: string, price: string, precision: number) => {

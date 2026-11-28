@@ -2,8 +2,8 @@
  * Builds the Express application. Start here to see how the codebase fits together:
  *
  *   HTTP layer      routes/ -> middlewares/ -> controllers/ -> validators/
- *   business logic  services/ + domain/   (depends only on interfaces; no Express imports)
- *   infrastructure  repositories/ + lib/  (in-memory storage, clock, logger, ...)
+ *   business logic  services/ + types/      (depends only on interfaces; no Express imports)
+ *   infrastructure  repositories/ + utils/  (in-memory storage, clock, logger, ...)
  *
  * createApp is the composition root: the ONLY place where concrete classes are chosen
  * and passed in. To swap an implementation (e.g. a database-backed OrderRepository or a
@@ -14,22 +14,23 @@ import { randomUUID } from 'node:crypto';
 import express, { type Express } from 'express';
 import type { AppConfig } from './config/app.config';
 import { OrderController } from './controllers/order.controller';
-import { createAuditLog } from './lib/audit';
-import { type Clock, systemClock } from './lib/clock';
-import { AppLifecycle } from './lib/lifecycle';
-import { createLogger, type Logger } from './lib/logger';
-import { apiKeyAuth } from './middlewares/api-key-auth.middleware';
-import { connectionDrain } from './middlewares/connection-drain.middleware';
-import { errorHandler } from './middlewares/error.middleware';
-import { notFound } from './middlewares/not-found.middleware';
+import { createAuditLog, createLogger, type Logger } from './utils/logger';
+import { type Clock, systemClock } from './utils/time';
+import { AppLifecycle } from './utils/process';
+import { apiKeyAuth } from './middlewares/auth.middleware';
+import {
+  connectionDrain,
+  recordMountPath,
+  requestId,
+  responseTimeLogger,
+} from './middlewares/request.middleware';
+import { errorHandler, notFound } from './middlewares/error.middleware';
 import { apiRateLimit, partnerRateLimit } from './middlewares/rate-limit.middleware';
-import { requestId } from './middlewares/request-id.middleware';
 import {
   apiSecurityHeaders,
   docsSecurityHeaders,
   noStore,
 } from './middlewares/security.middleware';
-import { recordMountPath, responseTimeLogger } from './middlewares/response-time.middleware';
 import { type IdempotencyStore, InMemoryIdempotencyStore } from './repositories/idempotency.store';
 import { InMemoryOrderRepository } from './repositories/in-memory-order.repository';
 import type { OrderRepository } from './repositories/order.repository';

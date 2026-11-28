@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { hashApiKey } from '../lib/crypto';
+import { hashApiKey } from '../utils/crypto';
 
 /**
  * Generates partner API keys and their SHA-256 hashes for API_KEY_HASHES.

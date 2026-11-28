@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { hashApiKey } from '../../src/lib/crypto';
+import { hashApiKey } from '../../src/utils/crypto';
 import { briefExampleRequest } from '../fixtures/orders';
 import { buildTestApp } from '../helpers/test-app';
 

@@ -1,6 +1,6 @@
-import type { OrderLine, OrderTotals } from '../domain/order.types';
-import { Decimal } from '../lib/decimal';
-import type { CreateOrderCommand } from '../domain/order.commands';
+import type { OrderLine, OrderTotals } from '../types/order.types';
+import { Decimal } from '../utils/decimal';
+import type { CreateOrderCommand } from '../types/order.commands';
 import { splitAmount } from './amount-splitter';
 import { resolvePrice } from './price-resolver';
 import { calculateQuantity } from './quantity-calculator';

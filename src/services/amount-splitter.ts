@@ -1,4 +1,4 @@
-import { Decimal, ROUND_DOWN } from '../lib/decimal';
+import { Decimal, ROUND_DOWN } from '../utils/decimal';
 
 /**
  * Splits totalAmount across allocation percentages, in whole cents, using the

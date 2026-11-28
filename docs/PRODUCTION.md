@@ -6,24 +6,26 @@ What this service adds beyond the brief to behave like a production API, and whe
 
 Every request passes through these layers, in this order (`src/app.ts`):
 
-| #   | Middleware                      | Applies to     | Purpose                                                                       |
-| --- | ------------------------------- | -------------- | ----------------------------------------------------------------------------- |
-| 1   | `apiSecurityHeaders()` (helmet) | all            | Strict CSP (`default-src 'none'`), HSTS, `nosniff`, frame protection          |
-| 2   | `connectionDrain()`             | all            | Sends `Connection: close` while shutting down                                 |
-| 3   | `requestId()`                   | all            | Reuses a safe `X-Request-Id` or creates one; echoed in the response           |
-| 4   | `responseTimeLogger()`          | all            | Monotonic timer; one JSON log line per request with `durationMs`              |
-| 5   | `recordMountPath()`             | each router    | Keeps the route name correct in logs, including error paths                   |
-| 6   | `docsSecurityHeaders()`         | `/docs`        | Looser CSP so Swagger UI can load its own scripts and styles                  |
-| 7   | `noStore()`                     | `/api/v1`      | `Cache-Control: no-store` for financial data                                  |
-| 8   | `apiRateLimit()`                | `/api/v1`      | Per-IP limit (429 + `Retry-After`), before auth to slow key guessing          |
-| 9   | `apiKeyAuth()`                  | `/api/v1`      | `X-API-Key` check against stored hashes (constant-time), sets the partner id  |
-| 10  | `partnerRateLimit()`            | `/api/v1`      | Per-partner quota after authentication (429 `PARTNER_QUOTA_EXCEEDED`)         |
-| 11  | `requireJson()`                 | `POST /orders` | 415 unless the body is declared as JSON                                       |
-| 12  | `express.json({ limit })`       | `POST /orders` | Body parsing (100 kb limit), only **after** rate limiting and authentication  |
-| 13  | `idempotency()`                 | `POST /orders` | `Idempotency-Key` replay / conflict handling                                  |
-| 14  | `methodNotAllowed()`            | known paths    | 405 + `Allow` for unsupported methods; `OPTIONS` → 204                        |
-| 15  | `notFound()`                    | unmatched      | 404 in the standard error format                                              |
-| 16  | `errorHandler()`                | all errors     | One error format; domain errors mapped (404/422); others become a generic 500 |
+| #   | Middleware                      | Applies to     | Purpose                                                                                                   |
+| --- | ------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | `apiSecurityHeaders()` (helmet) | all            | Strict CSP (`default-src 'none'`), HSTS, `nosniff`, frame protection                                      |
+| 2   | `connectionDrain()`             | all            | Sends `Connection: close` while shutting down                                                             |
+| 3   | `requestId()`                   | all            | Reuses a safe `X-Request-Id` or creates one; echoed in the response                                       |
+| 4   | `responseTimeLogger()`          | all            | Monotonic timer; one JSON log line per request with `durationMs`                                          |
+| 5   | `recordMountPath()`             | each router    | Keeps the route name correct in logs, including error paths                                               |
+| 6   | `docsSecurityHeaders()`         | `/docs`        | Looser CSP so Swagger UI can load its own scripts and styles                                              |
+| 7   | `noStore()`                     | `/api/v1`      | `Cache-Control: no-store` for financial data                                                              |
+| 8   | `apiRateLimit()`                | `/api/v1`      | Per-IP limit (429 + `Retry-After`), before auth to slow key guessing                                      |
+| 9   | `apiKeyAuth()`                  | `/api/v1`      | `X-API-Key` check against stored hashes (constant-time), sets the partner id                              |
+| 10  | `partnerRateLimit()`            | `/api/v1`      | Per-partner quota after authentication (429 `PARTNER_QUOTA_EXCEEDED`)                                     |
+| 11  | `jsonBody()`                    | `POST /orders` | 415 unless the body is JSON, then parsing (100 kb limit), only **after** rate limiting and authentication |
+| 12  | `idempotency()`                 | `POST /orders` | `Idempotency-Key` replay / conflict handling                                                              |
+| 13  | `methodNotAllowed()`            | known paths    | 405 + `Allow` for unsupported methods; `OPTIONS` → 204                                                    |
+| 14  | `notFound()`                    | unmatched      | 404 in the standard error format                                                                          |
+| 15  | `errorHandler()`                | all errors     | One error format; domain errors mapped (404/422); others become a generic 500                             |
+
+They live in six files under `src/middlewares/`: `security` (1, 6, 7), `request` (2–5, 11),
+`rate-limit` (8, 10), `auth` (9), `idempotency` (12) and `error` (13–15).
 
 There is no global body parser: an anonymous or throttled client cannot make the server
 buffer and parse a request body.

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { createLogger } from '../../../src/lib/logger';
-import { type FatalReason, registerProcessHandlers } from '../../../src/lib/process-handlers';
+import { createLogger } from '../../../src/utils/logger';
+import { type FatalReason, registerProcessHandlers } from '../../../src/utils/process';
 
 const setup = () => {
   const lines: Record<string, unknown>[] = [];

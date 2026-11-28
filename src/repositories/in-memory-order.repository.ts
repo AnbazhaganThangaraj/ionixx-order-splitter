@@ -1,5 +1,5 @@
-import type { OrderType } from '../domain/order.enums';
-import type { Order } from '../domain/order.types';
+import type { OrderType } from '../types/order.enums';
+import type { Order } from '../types/order.types';
 import type { ListOrdersFilter, OrderPage, OrderRepository } from './order.repository';
 
 /**

@@ -1,5 +1,4 @@
-import { sha256Hex } from '../../../src/lib/crypto';
-import { stableStringify } from '../../../src/lib/stable-json';
+import { sha256Hex, stableStringify } from '../../../src/utils/crypto';
 
 describe('stableStringify', () => {
   it('serialises objects with sorted keys, recursively', () => {

@@ -876,14 +876,16 @@ HTTP → middlewares (security headers, request id, timing, rate limits, auth, i
 
 Concrete implementations, the clock, id generator and logger are wired in one place
 (`src/app.ts`), so a database or an exchange calendar can replace the POC versions and
-tests can fix the time. Business failures are domain errors (`src/domain/errors.ts`)
+tests can fix the time. Business failures are order errors (`src/errors/order.errors.ts`)
 mapped to HTTP only at the edge.
 Diagrams (HLD and LLD) are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```text
 src/  app.ts (composition root) · server.ts (startup, shutdown, fatal errors)
-      config/ controllers/ docs/ domain/ errors/ lib/ middlewares/
-      repositories/ routes/ services/ validators/
+      routes/ → controllers/ → services/ (business logic) → repositories/ (storage)
+      middlewares/  security · request · auth · rate-limit · idempotency · error
+      validators/ (Zod) · types/ (shared order types) · errors/ · utils/ (helpers)
+      config/ (environment) · docs/ (OpenAPI)
 tests/ unit/ integration/ contract/ (responses vs OpenAPI) e2e/ (real process) fixtures/ helpers/
 perf/  load-test.ts
 ```

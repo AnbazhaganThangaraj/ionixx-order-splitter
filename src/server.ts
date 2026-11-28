@@ -14,9 +14,8 @@
 import 'dotenv/config';
 import { createApp } from './app';
 import { ConfigError, loadConfig } from './config/app.config';
-import { AppLifecycle } from './lib/lifecycle';
-import { createLogger } from './lib/logger';
-import { registerProcessHandlers } from './lib/process-handlers';
+import { AppLifecycle, registerProcessHandlers } from './utils/process';
+import { createLogger } from './utils/logger';
 
 /** Time allowed for in-flight requests to finish on SIGTERM/SIGINT. */
 const SHUTDOWN_GRACE_MS = 10_000;

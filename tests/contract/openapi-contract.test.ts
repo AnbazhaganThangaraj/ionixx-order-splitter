@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { ERROR_CODES } from '../../src/errors/error-codes';
-import { AppLifecycle } from '../../src/lib/lifecycle';
+import { AppLifecycle } from '../../src/utils/process';
 import type { IdempotencyStore } from '../../src/repositories/idempotency.store';
 import type { OrderRepository } from '../../src/repositories/order.repository';
 import {

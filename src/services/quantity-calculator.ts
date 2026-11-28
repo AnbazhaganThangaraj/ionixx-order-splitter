@@ -1,4 +1,4 @@
-import { type Decimal, ROUND_DOWN, ROUND_HALF_UP } from '../lib/decimal';
+import { type Decimal, ROUND_DOWN, ROUND_HALF_UP } from '../utils/decimal';
 
 export interface QuantityResult {
   /** Shares, rounded DOWN to quantityPrecision so the order never exceeds its amount. */

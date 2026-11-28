@@ -1,11 +1,8 @@
 import type { RequestHandler } from 'express';
 import { AppError, ValidationError } from '../errors/app-error';
-import type { AuditLog } from '../lib/audit';
-import { onResponseSettled } from '../lib/capture-response';
-import { sha256Hex } from '../lib/crypto';
-import type { Logger } from '../lib/logger';
-import { getPartnerId, getRequestId } from '../lib/request-context';
-import { stableStringify } from '../lib/stable-json';
+import type { AuditLog, Logger } from '../utils/logger';
+import { getPartnerId, getRequestId, onResponseSettled } from '../utils/http';
+import { sha256Hex, stableStringify } from '../utils/crypto';
 import type { IdempotencyStore } from '../repositories/idempotency.store';
 
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
@@ -23,7 +20,7 @@ const SAFE_KEY = new RegExp(IDEMPOTENCY_KEY_PATTERN);
  * - non-2xx outcomes are not stored, so a corrected request can reuse the key
  *
  * Keys are scoped per partner, so two partners can never collide. Body hashing and
- * response capture live in lib/; this middleware only applies the policy.
+ * response capture live in utils/; this middleware only applies the policy.
  */
 export const idempotency =
   (store: IdempotencyStore, audit: AuditLog, logger: Logger): RequestHandler =>

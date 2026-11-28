@@ -13,9 +13,9 @@ import {
   ORDER_TYPES,
   PRICE_SOURCES,
   SUPPORTED_CURRENCIES,
-} from '../domain/order.enums';
+} from '../types/order.enums';
 import { ERROR_CODES } from '../errors/error-codes';
-import { JSON_BODY_LIMIT } from '../lib/http-limits';
+import { JSON_BODY_LIMIT } from '../utils/http';
 import { IDEMPOTENCY_KEY_PATTERN } from '../middlewares/idempotency.middleware';
 import { ORDER_LIMITS } from '../validators/order.validator';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { quote } from '../errors/app-error';
-import { Decimal } from '../lib/decimal';
+import { Decimal } from '../utils/decimal';
 import { describeValue } from './schema-helpers';
 
 /** Plain non-negative decimal: digits, optional fraction. No signs, exponents, commas or spaces. */

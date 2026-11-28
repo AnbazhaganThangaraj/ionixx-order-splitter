@@ -1,5 +1,5 @@
-import type { ListOrdersQuery } from '../domain/order.commands';
-import type { Order } from '../domain/order.types';
+import type { ListOrdersQuery } from '../types/order.commands';
+import type { Order } from '../types/order.types';
 
 /** A list query scoped to one partner. */
 export interface ListOrdersFilter extends ListOrdersQuery {

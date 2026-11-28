@@ -1,4 +1,4 @@
-import type { Clock } from '../lib/clock';
+import type { Clock } from '../utils/time';
 
 export interface StoredResponse {
   readonly statusCode: number;

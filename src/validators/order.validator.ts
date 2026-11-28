@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { CreateOrderCommand, ListOrdersQuery } from '../domain/order.commands';
-import { ORDER_TYPES, SUPPORTED_CURRENCIES } from '../domain/order.enums';
-import { Decimal } from '../lib/decimal';
+import type { CreateOrderCommand, ListOrdersQuery } from '../types/order.commands';
+import { ORDER_TYPES, SUPPORTED_CURRENCIES } from '../types/order.enums';
+import { Decimal } from '../utils/decimal';
 import { positiveDecimal } from './decimal.schema';
 import { describeValue, digitsInteger } from './schema-helpers';
 

@@ -1,3 +1,13 @@
+/** Time helpers: the injectable Clock (tests freeze it) and HH:mm parsing for market hours. */
+/** Abstraction over "now" so time-dependent logic can be tested deterministically. */
+export interface Clock {
+  now(): Date;
+}
+
+export const systemClock: Clock = {
+  now: () => new Date(),
+};
+
 export interface TimeOfDay {
   readonly hour: number;
   readonly minute: number;

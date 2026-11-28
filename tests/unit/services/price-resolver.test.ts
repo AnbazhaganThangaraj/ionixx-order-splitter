@@ -1,4 +1,4 @@
-import { Decimal } from '../../../src/lib/decimal';
+import { Decimal } from '../../../src/utils/decimal';
 import { resolvePrice } from '../../../src/services/price-resolver';
 
 describe('resolvePrice', () => {

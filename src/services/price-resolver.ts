@@ -1,5 +1,5 @@
-import type { PriceSource } from '../domain/order.enums';
-import type { Decimal } from '../lib/decimal';
+import type { PriceSource } from '../types/order.enums';
+import type { Decimal } from '../utils/decimal';
 
 export interface ResolvedPrice {
   readonly price: Decimal;

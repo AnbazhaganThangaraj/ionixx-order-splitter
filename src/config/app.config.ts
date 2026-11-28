@@ -9,8 +9,8 @@
  * Nothing else reads process.env: the rest of the code receives AppConfig.
  */
 import { z } from 'zod';
-import { hashApiKey } from '../lib/crypto';
-import { minutesSinceMidnight, parseTimeOfDay } from '../lib/time-of-day';
+import { hashApiKey } from '../utils/crypto';
+import { minutesSinceMidnight, parseTimeOfDay } from '../utils/time';
 import { type DigitsIntegerSchema, digitsInteger } from '../validators/schema-helpers';
 
 const POSITIVE_DECIMAL = /^(?!0+(\.0+)?$)\d+(\.\d+)?$/;
