@@ -5,11 +5,11 @@
  * - Every setting is documented in docs/CONFIGURATION.md; .env.example has local defaults.
  * - Invalid values stop startup with a list of every problem (fail fast).
  * - Authentication fails closed: no API keys and no explicit AUTH_DISABLED=true -> refuse
- *   to start; AUTH_DISABLED is refused in production.
+ *   to start; AUTH_DISABLED is refused in production (rules in api-keys.ts).
  * Nothing else reads process.env: the rest of the code receives AppConfig.
  */
 import { z } from 'zod';
-import { hashApiKey } from '../utils/crypto';
+import { type ApiKeyEntry, authSettingIssues, parseKeyList } from './api-keys';
 import { minutesSinceMidnight, parseTimeOfDay } from '../utils/time';
 import { type DigitsIntegerSchema, digitsInteger } from '../validators/schema-helpers';
 
@@ -23,59 +23,6 @@ const isValidTimeZone = (zone: string): boolean => {
     return false;
   }
 };
-
-const PARTNER_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-const MIN_API_KEY_LENGTH = 24;
-const SHA256_HEX = /^[a-f0-9]{64}$/;
-
-export interface ApiKeyEntry {
-  readonly partnerId: string;
-  /** SHA-256 of the API key, hex. Plaintext keys are hashed at load and then discarded. */
-  readonly keyHash: string;
-}
-
-/**
- * Parses "partnerId:value,partnerId:value". Each partner may hold several keys
- * (rotation). For API_KEYS the value is the key itself (development convenience);
- * for API_KEY_HASHES it is the SHA-256 hex digest, so the real key never sits in config.
- */
-const parseKeyList =
-  (kind: 'plaintext' | 'hash') =>
-  (value: string, ctx: z.RefinementCtx): ApiKeyEntry[] => {
-    const entries: ApiKeyEntry[] = [];
-    value
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-      .forEach((part, index) => {
-        const separator = part.indexOf(':');
-        const partnerId = separator > 0 ? part.slice(0, separator) : '';
-        const secret = separator > 0 ? part.slice(separator + 1) : '';
-        // Never echo the secret itself in error messages.
-        if (!PARTNER_ID.test(partnerId)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `entry ${index + 1} must look like "partnerId:${kind === 'hash' ? 'sha256hex' : 'key'}"`,
-          });
-        } else if (kind === 'plaintext' && secret.length < MIN_API_KEY_LENGTH) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `key for "${partnerId}" must be at least ${MIN_API_KEY_LENGTH} characters`,
-          });
-        } else if (kind === 'hash' && !SHA256_HEX.test(secret.toLowerCase())) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `hash for "${partnerId}" must be a 64-character SHA-256 hex digest`,
-          });
-        } else {
-          entries.push({
-            partnerId,
-            keyHash: kind === 'hash' ? secret.toLowerCase() : hashApiKey(secret),
-          });
-        }
-      });
-    return entries;
-  };
 
 /** Whole-number setting within [min, max] (plain digits only), with a default. */
 const integerSetting = (
@@ -137,47 +84,12 @@ const envSchema = z
     path: ['MARKET_OPEN_TIME'],
   })
   .superRefine((env, ctx) => {
-    const all = [...env.API_KEYS, ...env.API_KEY_HASHES];
-    const seen = new Map<string, string>();
-    for (const entry of all) {
-      const owner = seen.get(entry.keyHash);
-      if (owner !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['API_KEYS'],
-          message: `the same key is configured more than once ("${owner}" and "${entry.partnerId}")`,
-        });
-      }
-      seen.set(entry.keyHash, entry.partnerId);
-    }
-    // Fail closed: running without authentication must be an explicit, local-only choice,
-    // not the accidental result of forgetting to set NODE_ENV or the keys.
-    if (env.AUTH_DISABLED) {
-      if (env.NODE_ENV === 'production') {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['AUTH_DISABLED'],
-          message: 'AUTH_DISABLED=true is not allowed when NODE_ENV=production',
-        });
-      }
-      if (all.length > 0) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['AUTH_DISABLED'],
-          message: 'AUTH_DISABLED=true cannot be combined with API_KEYS or API_KEY_HASHES',
-        });
-      }
-    } else if (all.length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['API_KEYS'],
-        message:
-          env.NODE_ENV === 'production'
-            ? 'API_KEY_HASHES (or API_KEYS) is required when NODE_ENV=production (authentication cannot be disabled)'
-            : 'no API keys configured: set API_KEY_HASHES (or API_KEYS), or AUTH_DISABLED=true for local development only ' +
-              '(quick start: cp .env.example .env)',
-      });
-    }
+    const issues = authSettingIssues({
+      nodeEnv: env.NODE_ENV,
+      authDisabled: env.AUTH_DISABLED,
+      keys: [...env.API_KEYS, ...env.API_KEY_HASHES],
+    });
+    for (const issue of issues) ctx.addIssue({ code: 'custom', ...issue });
   });
 
 /** Validated settings, grouped by concern; passed to createApp and the server. */

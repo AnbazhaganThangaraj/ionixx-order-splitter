@@ -1,9 +1,15 @@
+/**
+ * Request validation for the order endpoints. Each schema lists its fields and rules;
+ * the message helpers live in schema-helpers.ts and decimal.schema.ts.
+ *
+ * Invalid input never reaches the service: parseOrThrow (parse.ts) turns every problem
+ * into one 400 VALIDATION_ERROR that lists all of them at once.
+ */
 import { z } from 'zod';
-import type { CreateOrderCommand, ListOrdersQuery } from '../types/order.commands';
 import { ORDER_TYPES, SUPPORTED_CURRENCIES } from '../types/order.enums';
 import { Decimal } from '../utils/decimal';
 import { positiveDecimal } from './decimal.schema';
-import { describeValue, digitsInteger } from './schema-helpers';
+import { digitsInteger, oneOf, requiredOr, strictFields } from './schema-helpers';
 
 /** Upper bounds are sanity limits for the POC, not business rules. */
 export const ORDER_LIMITS = {
@@ -17,33 +23,12 @@ export const ORDER_LIMITS = {
 /** Exchange tickers: letters/digits plus "." or "-" for share classes (e.g. BRK.B). */
 const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
 
-const PORTFOLIO_ITEM_FIELDS = ['symbol', 'allocation', 'marketPrice'];
-const ORDER_FIELDS = ['orderType', 'totalAmount', 'currency', 'portfolio'];
-const QUERY_FIELDS = ['limit', 'offset', 'orderType'];
+// ---------------------------------------------------------------------------
+// POST /api/v1/orders
+// ---------------------------------------------------------------------------
 
-interface IssueLike {
-  readonly code?: string;
-  readonly input?: unknown;
-  readonly keys?: readonly string[];
-}
-
-/** "is required (...)" when the field is absent, otherwise "must be ... (got ...)". */
-const requiredOr =
-  (requirement: string) =>
-  (issue: IssueLike): string =>
-    issue.input === undefined
-      ? `is required (${requirement})`
-      : `must be ${requirement} (got ${describeValue(issue.input)})`;
-
-/** Message for a strict object: lists unknown AND allowed fields, or says what was expected. */
-const strictObjectError =
-  (allowed: readonly string[], expected: string) =>
-  (issue: IssueLike): string =>
-    issue.code === 'unrecognized_keys'
-      ? `unknown field(s): ${(issue.keys ?? []).join(', ')}; allowed fields: ${allowed.join(', ')}`
-      : requiredOr(expected)(issue);
-
-const portfolioItemSchema = z.strictObject(
+/** One stock in the model portfolio. */
+const portfolioItemSchema = strictFields(
   {
     symbol: z
       .string({ error: requiredOr('a ticker string such as "AAPL"') })
@@ -53,100 +38,104 @@ const portfolioItemSchema = z.strictObject(
     allocation: positiveDecimal({ maxDecimals: 4, max: '100' }),
     marketPrice: positiveDecimal({ maxDecimals: 4, max: ORDER_LIMITS.maxMarketPrice }).optional(),
   },
-  // Strict on purpose: a typo such as "markePrice" must fail loudly instead of
-  // silently falling back to the default price.
-  { error: strictObjectError(PORTFOLIO_ITEM_FIELDS, 'an object with symbol and allocation') },
+  'an object with symbol and allocation',
 );
 
-/** POST /api/v1/orders body: every problem is reported at once (see validators/parse.ts). */
-export const createOrderSchema = z
-  .strictObject(
-    {
-      orderType: z.enum(ORDER_TYPES, { error: requiredOr(`one of ${ORDER_TYPES.join(', ')}`) }),
-      totalAmount: positiveDecimal({ maxDecimals: 2, max: ORDER_LIMITS.maxTotalAmount }),
-      currency: z
-        .enum(SUPPORTED_CURRENCIES, {
-          error: requiredOr(`${SUPPORTED_CURRENCIES.join(', ')} (the only supported currency)`),
-        })
-        .default('USD'),
-      portfolio: z
-        .array(portfolioItemSchema, {
-          error: requiredOr('an array of { symbol, allocation, marketPrice? } objects'),
-        })
-        .min(1, 'must contain at least one stock')
-        .max(
-          ORDER_LIMITS.maxPortfolioSize,
-          `must contain at most ${ORDER_LIMITS.maxPortfolioSize} stocks`,
-        ),
-    },
-    {
-      error: strictObjectError(
-        ORDER_FIELDS,
-        'a JSON object with orderType, totalAmount and portfolio',
-      ),
-    },
-  )
-  .superRefine((order, ctx) => {
-    const seen = new Map<string, number>();
-    order.portfolio.forEach((item, index) => {
-      const firstIndex = seen.get(item.symbol);
-      if (firstIndex !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['portfolio', index, 'symbol'],
-          message: `duplicate symbol "${item.symbol}" (already at portfolio[${firstIndex}]); combine them into one entry`,
-        });
-      } else {
-        seen.set(item.symbol, index);
-      }
-    });
-
-    const totalAllocation = order.portfolio.reduce(
-      (sum, item) => sum.plus(item.allocation),
-      new Decimal(0),
-    );
-    if (!totalAllocation.eq(100)) {
-      const gap = totalAllocation.lt(100)
-        ? `${new Decimal(100).minus(totalAllocation).toString()} short`
-        : `${totalAllocation.minus(100).toString()} over`;
-      ctx.addIssue({
-        code: 'custom',
-        path: ['portfolio'],
-        message: `allocations must add up to exactly 100 (got ${totalAllocation.toString()}, ${gap})`,
-      });
-    }
-  });
-
-// Compile-time check: the validator produces exactly the domain command type.
-export const toCreateOrderCommand = (
-  parsed: z.output<typeof createOrderSchema>,
-): CreateOrderCommand => parsed;
-
-const pageSizeMessage = `must be an integer from 1 to ${ORDER_LIMITS.maxPageSize}`;
-
-const offsetMessage = 'must be an integer of 0 or more';
-
-/** GET /api/v1/orders query: limit (1-100, default 20), offset (default 0), optional orderType. */
-export const listOrdersQuerySchema = z.strictObject(
+/** Request body. Field rules first, then the rules across the whole portfolio. */
+export const createOrderSchema = strictFields(
   {
-    limit: digitsInteger(1, ORDER_LIMITS.maxPageSize, pageSizeMessage).default(
-      ORDER_LIMITS.defaultPageSize,
-    ),
-    offset: digitsInteger(0, Number.MAX_SAFE_INTEGER, offsetMessage).default(0),
-    orderType: z
-      .enum(ORDER_TYPES, { error: requiredOr(`one of ${ORDER_TYPES.join(', ')}`) })
-      .optional(),
+    orderType: oneOf(ORDER_TYPES),
+    totalAmount: positiveDecimal({ maxDecimals: 2, max: ORDER_LIMITS.maxTotalAmount }),
+    currency: oneOf(
+      SUPPORTED_CURRENCIES,
+      `${SUPPORTED_CURRENCIES.join(', ')} (the only supported currency)`,
+    ).default('USD'),
+    portfolio: z
+      .array(portfolioItemSchema, {
+        error: requiredOr('an array of { symbol, allocation, marketPrice? } objects'),
+      })
+      .min(1, 'must contain at least one stock')
+      .max(
+        ORDER_LIMITS.maxPortfolioSize,
+        `must contain at most ${ORDER_LIMITS.maxPortfolioSize} stocks`,
+      ),
   },
-  { error: strictObjectError(QUERY_FIELDS, 'query parameters') },
+  'a JSON object with orderType, totalAmount and portfolio',
+).superRefine((order, ctx) => {
+  for (const issue of [
+    ...duplicateSymbolIssues(order.portfolio),
+    ...allocationTotalIssues(order.portfolio),
+  ]) {
+    ctx.addIssue({ code: 'custom', ...issue });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/orders and GET /api/v1/orders/:orderId
+// ---------------------------------------------------------------------------
+
+/** History query: limit (1-100, default 20), offset (default 0), optional orderType. */
+export const listOrdersQuerySchema = strictFields(
+  {
+    limit: digitsInteger(
+      1,
+      ORDER_LIMITS.maxPageSize,
+      `must be an integer from 1 to ${ORDER_LIMITS.maxPageSize}`,
+    ).default(ORDER_LIMITS.defaultPageSize),
+    offset: digitsInteger(0, Number.MAX_SAFE_INTEGER, 'must be an integer of 0 or more').default(0),
+    orderType: oneOf(ORDER_TYPES).optional(),
+  },
+  'query parameters',
 );
 
-export const toListOrdersQuery = (
-  parsed: z.output<typeof listOrdersQuerySchema>,
-): ListOrdersQuery => parsed;
-
-/** GET /api/v1/orders/:orderId path parameter: must be a UUID. */
+/** Path parameter: must be a UUID. */
 export const orderIdParamSchema = z.object({
   orderId: z.uuid({
     error: 'must be a valid order id (UUID), as returned when the order was created',
   }),
 });
+
+// ---------------------------------------------------------------------------
+// Rules across the whole portfolio (run after every field is valid)
+// ---------------------------------------------------------------------------
+
+interface PortfolioIssue {
+  readonly path: (string | number)[];
+  readonly message: string;
+}
+
+type PortfolioLine = Readonly<{ symbol: string; allocation: Decimal }>;
+
+/** Each symbol may appear once (symbols are already upper-cased, so "aapl" = "AAPL"). */
+const duplicateSymbolIssues = (portfolio: readonly PortfolioLine[]): PortfolioIssue[] => {
+  const firstIndexBySymbol = new Map<string, number>();
+  const issues: PortfolioIssue[] = [];
+  portfolio.forEach((item, index) => {
+    const firstIndex = firstIndexBySymbol.get(item.symbol);
+    if (firstIndex === undefined) {
+      firstIndexBySymbol.set(item.symbol, index);
+      return;
+    }
+    issues.push({
+      path: ['portfolio', index, 'symbol'],
+      message: `duplicate symbol "${item.symbol}" (already at portfolio[${firstIndex}]); combine them into one entry`,
+    });
+  });
+  return issues;
+};
+
+/** Allocations must add up to exactly 100; the message says how far off they are. */
+const allocationTotalIssues = (portfolio: readonly PortfolioLine[]): PortfolioIssue[] => {
+  const total = portfolio.reduce((sum, item) => sum.plus(item.allocation), new Decimal(0));
+  if (total.eq(100)) return [];
+
+  const gap = total.lt(100)
+    ? `${new Decimal(100).minus(total).toString()} short`
+    : `${total.minus(100).toString()} over`;
+  return [
+    {
+      path: ['portfolio'],
+      message: `allocations must add up to exactly 100 (got ${total.toString()}, ${gap})`,
+    },
+  ];
+};
