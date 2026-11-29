@@ -7,14 +7,39 @@ npm run test:coverage   # coverage report in coverage/
 
 ## Coverage
 
-![Jest coverage report: 99.25% statements, 89.47% branches, 99.28% functions, 99.34% lines](images/coverage-report.png)
+Measured on 29 Nov 2026 (commit `38a13f9`) with `npm run test:coverage`: **398 tests in 24
+suites, all passing**.
 
-Snapshot from 24 Nov 2026 (later commits add tests; run the command above for current
-figures). Over 99% of statements, functions and lines were covered. The
+| Metric     | Covered   | Coverage |
+| ---------- | --------- | -------: |
+| Statements | 857 / 864 |   99.18% |
+| Branches   | 328 / 363 |   90.35% |
+| Functions  | 182 / 182 |  100.00% |
+| Lines      | 765 / 772 |   99.09% |
+
+By folder (`src/`):
+
+| Folder            | Statements | Branches | Functions |   Lines |
+| ----------------- | ---------: | -------: | --------: | ------: |
+| `app.ts`          |    100.00% |   88.24% |   100.00% | 100.00% |
+| `config/`         |    100.00% |   95.12% |   100.00% | 100.00% |
+| `controllers/`    |    100.00% |        — |   100.00% | 100.00% |
+| `docs/` (OpenAPI) |    100.00% |  100.00% |   100.00% | 100.00% |
+| `errors/`         |     98.33% |   86.11% |   100.00% |  98.18% |
+| `middlewares/`    |     98.53% |   88.54% |   100.00% |  98.34% |
+| `repositories/`   |    100.00% |   91.67% |   100.00% | 100.00% |
+| `routes/`         |    100.00% |  100.00% |   100.00% | 100.00% |
+| `services/`       |     99.04% |   84.38% |   100.00% |  98.97% |
+| `types/`          |    100.00% |        — |         — | 100.00% |
+| `utils/`          |     99.00% |   93.02% |   100.00% |  98.73% |
+| `validators/`     |     99.06% |   93.10% |   100.00% |  98.91% |
+
+`src/server.ts` (process start-up) and `src/scripts/` are excluded from the figures;
+`server.ts` is exercised by the end-to-end tests that start the real process. The
 uncovered branches are mostly defensive fallbacks: default values for settings that are
 always present after validation, `??` guards in type-narrowing code, and request-reading
 error types that Express does not produce in practice. Run `npm run test:coverage` and
-open `coverage/lcov-report/index.html` to see the current report.
+open `coverage/lcov-report/index.html` for the full, current report.
 
 ## What the tests cover
 
