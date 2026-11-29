@@ -78,6 +78,23 @@ describe('server process', () => {
     expect(server.output()).toContain('HTTP server closed');
   });
 
+  it('with SHUTDOWN_DELAY_MS, fails readiness first but keeps serving until the delay ends', async () => {
+    const server = startServer({ PORT: '0', SHUTDOWN_DELAY_MS: '1500' });
+    await waitFor(() => server.output().includes('listening on'));
+    const port = boundPort(server.output());
+
+    server.child.kill('SIGTERM');
+    await waitFor(() => server.output().includes('Shutting down'));
+
+    // During the delay: the load balancer sees "not ready", requests are still answered.
+    expect((await fetch(`http://127.0.0.1:${port}/health/ready`)).status).toBe(503);
+    expect((await fetch(`http://127.0.0.1:${port}/api/v1/orders`)).status).toBe(200);
+    expect(server.output()).not.toContain('HTTP server closed');
+
+    expect(await server.exited).toBe(0);
+    expect(server.output()).toContain('HTTP server closed');
+  });
+
   it('exits with code 1 and a clear fatal log when the port is already in use', async () => {
     const first = startServer({ PORT: '0' });
     await waitFor(() => first.output().includes('listening on'));

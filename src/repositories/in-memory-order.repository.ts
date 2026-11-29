@@ -1,3 +1,4 @@
+import { StorageFullError } from '../errors/order.errors';
 import type { OrderType } from '../types/order.enums';
 import type { Order } from '../types/order.types';
 import type { ListOrdersFilter, OrderPage, OrderRepository } from './order.repository';
@@ -11,15 +12,23 @@ import type { ListOrdersFilter, OrderPage, OrderRepository } from './order.repos
  * slice from the end: O(limit), independent of how many orders exist (measured in docs/PERFORMANCE.md).
  *
  * Orders are cloned on the way in and out so callers can never mutate stored data.
+ *
+ * Memory is bounded: once `maxOrders` are stored, save() rejects with StorageFullError
+ * (503) instead of growing until the process runs out of memory.
  */
 export class InMemoryOrderRepository implements OrderRepository {
   private readonly orders = new Map<string, Order>();
   private readonly idsByPartner = new Map<string, string[]>();
   private readonly idsByPartnerAndType = new Map<string, string[]>();
 
+  constructor(private readonly maxOrders: number = Number.POSITIVE_INFINITY) {}
+
   save(order: Order): Promise<void> {
     if (this.orders.has(order.orderId)) {
       return Promise.reject(new Error(`Order ${order.orderId} already exists`));
+    }
+    if (this.orders.size >= this.maxOrders) {
+      return Promise.reject(new StorageFullError(this.maxOrders));
     }
     this.orders.set(order.orderId, structuredClone(order));
     this.append(this.idsByPartner, order.partnerId, order.orderId);

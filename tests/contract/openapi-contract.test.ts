@@ -127,6 +127,14 @@ describe('OpenAPI contract', () => {
       expectToMatchContract(response, 'post', ORDERS);
     });
 
+    it('503: order storage is full', async () => {
+      const { app } = buildTestApp({ MAX_STORED_ORDERS: '1' });
+      await request(app).post(ORDERS).send(briefExampleRequest);
+      const response = await request(app).post(ORDERS).send(briefExampleRequest);
+      expect(response.body.error.code).toBe('STORAGE_FULL');
+      expectToMatchContract(response, 'post', ORDERS);
+    });
+
     it('422: Idempotency-Key reused with another body', async () => {
       const { app } = buildTestApp();
       await request(app).post(ORDERS).set('Idempotency-Key', 'c-2').send(briefExampleRequest);
@@ -138,9 +146,12 @@ describe('OpenAPI contract', () => {
     });
 
     it('429: IP rate limit and partner quota', async () => {
-      const ip = buildTestApp({ RATE_LIMIT_MAX: '1' });
-      await request(ip.app).post(ORDERS).send(briefExampleRequest);
-      const limited = await request(ip.app).post(ORDERS).send(briefExampleRequest);
+      const ip = buildTestApp({ API_KEYS: `a:${KEY}`, RATE_LIMIT_MAX: '1' });
+      await request(ip.app).post(ORDERS).set('X-API-Key', 'wrong').send(briefExampleRequest);
+      const limited = await request(ip.app)
+        .post(ORDERS)
+        .set('X-API-Key', 'wrong')
+        .send(briefExampleRequest);
       expect(limited.body.error.code).toBe('RATE_LIMITED');
       expectToMatchContract(limited, 'post', ORDERS);
 
@@ -183,9 +194,13 @@ describe('OpenAPI contract', () => {
         'get',
         ORDERS,
       );
-      const limited = buildTestApp({ RATE_LIMIT_MAX: '1' });
-      await request(limited.app).get(ORDERS);
-      expectToMatchContract(await request(limited.app).get(ORDERS), 'get', ORDERS);
+      const limited = buildTestApp({ API_KEYS: `a:${KEY}`, RATE_LIMIT_MAX: '1' });
+      await request(limited.app).get(ORDERS).set('X-API-Key', 'wrong');
+      expectToMatchContract(
+        await request(limited.app).get(ORDERS).set('X-API-Key', 'wrong'),
+        'get',
+        ORDERS,
+      );
       expectToMatchContract(
         await request(buildTestApp({}, { repository: failingRepository }).app).get(ORDERS),
         'get',
@@ -210,10 +225,10 @@ describe('OpenAPI contract', () => {
         'get',
         ORDER_BY_ID,
       );
-      const limited = buildTestApp({ RATE_LIMIT_MAX: '1' });
-      await request(limited.app).get(`${ORDERS}/${UNKNOWN_ID}`);
+      const limited = buildTestApp({ API_KEYS: `a:${KEY}`, RATE_LIMIT_MAX: '1' });
+      await request(limited.app).get(`${ORDERS}/${UNKNOWN_ID}`).set('X-API-Key', 'wrong');
       expectToMatchContract(
-        await request(limited.app).get(`${ORDERS}/${UNKNOWN_ID}`),
+        await request(limited.app).get(`${ORDERS}/${UNKNOWN_ID}`).set('X-API-Key', 'wrong'),
         'get',
         ORDER_BY_ID,
       );

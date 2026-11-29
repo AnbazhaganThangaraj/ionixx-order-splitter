@@ -8,6 +8,7 @@
  *   to start; AUTH_DISABLED is refused in production (rules in api-keys.ts).
  * Nothing else reads process.env: the rest of the code receives AppConfig.
  */
+import { DateTime } from 'luxon';
 import { z } from 'zod';
 import { type ApiKeyEntry, authSettingIssues, parseKeyList } from './api-keys';
 import { minutesSinceMidnight, parseTimeOfDay } from '../utils/time';
@@ -38,6 +39,29 @@ const timeOfDaySetting = (fallback: string): z.ZodDefault<z.ZodString> =>
     .refine((value) => parseTimeOfDay(value) !== undefined, 'must be HH:mm (24h)')
     .default(fallback);
 
+/** Comma-separated "YYYY-MM-DD" dates, e.g. "2026-11-26,2026-12-25"; real calendar dates only. */
+const dateListSetting = (): z.ZodDefault<
+  z.ZodPipe<z.ZodString, z.ZodTransform<string[], string>>
+> =>
+  z
+    .string()
+    .refine(
+      (value) =>
+        value
+          .split(',')
+          .map((part) => part.trim())
+          .filter((part) => part !== '')
+          .every((part) => /^\d{4}-\d{2}-\d{2}$/.test(part) && DateTime.fromISO(part).isValid),
+      'must be comma-separated dates in YYYY-MM-DD format, e.g. "2026-11-26,2026-12-25"',
+    )
+    .transform((value) =>
+      value
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part !== ''),
+    )
+    .default([]);
+
 const minutesOf = (time: string): number => {
   const parsed = parseTimeOfDay(time);
   return parsed === undefined ? Number.NaN : minutesSinceMidnight(parsed);
@@ -67,6 +91,7 @@ const envSchema = z
       .default('America/New_York'),
     MARKET_OPEN_TIME: timeOfDaySetting('09:30'),
     MARKET_CLOSE_TIME: timeOfDaySetting('16:00'),
+    MARKET_HOLIDAYS: dateListSetting(),
     TRUST_PROXY: integerSetting(0, 10, 0),
     API_KEYS: z.string().transform(parseKeyList('plaintext')).default([]),
     API_KEY_HASHES: z.string().transform(parseKeyList('hash')).default([]),
@@ -78,6 +103,10 @@ const envSchema = z
     RATE_LIMIT_MAX: integerSetting(1, 100_000, 100),
     PARTNER_RATE_LIMIT_MAX: integerSetting(1, 1_000_000, 600),
     IDEMPOTENCY_TTL_SECONDS: integerSetting(60, 604_800, 86_400),
+    MAX_IDEMPOTENCY_KEYS: integerSetting(1, 10_000_000, 50_000),
+    MAX_STORED_ORDERS: integerSetting(1, 10_000_000, 100_000),
+    SHUTDOWN_DELAY_MS: integerSetting(0, 60_000, 0),
+    SHUTDOWN_TIMEOUT_MS: integerSetting(1_000, 120_000, 10_000),
   })
   .refine((env) => minutesOf(env.MARKET_OPEN_TIME) < minutesOf(env.MARKET_CLOSE_TIME), {
     message: 'MARKET_OPEN_TIME must be earlier than MARKET_CLOSE_TIME',
@@ -109,10 +138,24 @@ export interface AppConfig {
     readonly timeZone: string;
     readonly openTime: string;
     readonly closeTime: string;
+    /** Exchange holidays, "YYYY-MM-DD" in the market time zone. */
+    readonly holidays: readonly string[];
   };
   readonly idempotency: {
     /** How long a completed request can be replayed with the same Idempotency-Key. */
     readonly ttlSeconds: number;
+    /** Max keys remembered; the oldest is dropped beyond this (bounds memory). */
+    readonly maxKeys: number;
+  };
+  readonly storage: {
+    /** Max orders kept in memory; new orders get 503 STORAGE_FULL beyond this. */
+    readonly maxOrders: number;
+  };
+  readonly shutdown: {
+    /** On SIGTERM, keep serving (readiness 503) this long before closing, so load balancers stop routing. */
+    readonly delayMs: number;
+    /** Then allow in-flight requests this long to finish before forcing the exit. */
+    readonly timeoutMs: number;
   };
   readonly auth: {
     /** True only when AUTH_DISABLED=true was set explicitly (never allowed in production). */
@@ -124,7 +167,7 @@ export interface AppConfig {
   readonly http: {
     /** Number of reverse proxies / load balancers in front of the app (0 = none). */
     readonly trustProxyHops: number;
-    /** Max API requests per client IP per window, and per authenticated partner per window. */
+    /** Failed-authentication attempts per client IP, and requests per partner, per window. */
     readonly rateLimit: {
       readonly windowMs: number;
       readonly max: number;
@@ -171,9 +214,18 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
       timeZone: parsed.MARKET_TIMEZONE,
       openTime: parsed.MARKET_OPEN_TIME,
       closeTime: parsed.MARKET_CLOSE_TIME,
+      holidays: parsed.MARKET_HOLIDAYS,
     },
     idempotency: {
       ttlSeconds: parsed.IDEMPOTENCY_TTL_SECONDS,
+      maxKeys: parsed.MAX_IDEMPOTENCY_KEYS,
+    },
+    storage: {
+      maxOrders: parsed.MAX_STORED_ORDERS,
+    },
+    shutdown: {
+      delayMs: parsed.SHUTDOWN_DELAY_MS,
+      timeoutMs: parsed.SHUTDOWN_TIMEOUT_MS,
     },
     auth: {
       disabled: parsed.AUTH_DISABLED,

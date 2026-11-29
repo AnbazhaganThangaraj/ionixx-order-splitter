@@ -89,9 +89,11 @@ so the core solution comes first and the production extras live in `docs/`.
   (configurable), with daylight saving handled.
 - **"Immediately"** means at the request time. This service calculates and schedules
   orders; it does not send them to a broker, so every order's status is `SCHEDULED`.
-- **Public holidays are not handled**: the brief only says Monday–Friday, so an order
-  placed before Thanksgiving would still be scheduled for that day. This is documented,
-  and the scheduler sits behind an interface so a real exchange calendar can replace it.
+- **Public holidays**: the brief only says Monday–Friday. After a review pointed out that
+  an example order landed on Thanksgiving, I added a `MARKET_HOLIDAYS` setting (the
+  official NYSE 2026–2027 closures are in `.env.example`), so holidays move orders to the
+  next trading day. Early closes (half days) are not modelled; the scheduler sits behind
+  an interface so a full exchange calendar can replace it.
 
 **History, storage and platform**
 
@@ -188,7 +190,7 @@ change to run it for real, grouped by concern. The target architecture is drawn 
 - A repeatable load test (`npm run perf`) with documented results: a 2-stock order costs
   ~0.15 ms of server time, ~8,000 creates/s from one process at 50 concurrent connections
   (p99 11 ms) on a 4-vCPU VM.
-- A non-root Docker image without package managers; CI with lint, type-check, 370 tests
+- A non-root Docker image without package managers; CI with lint, type-check, 398 tests
   (unit, integration, OpenAPI contract and real-process end-to-end), coverage, build,
   dependency audit, image smoke test, Trivy image scan, gitleaks secret scan, CodeQL and
   Dependabot. The threat model is in [SECURITY.md](SECURITY.md); the proposed production
@@ -258,9 +260,12 @@ local repository.
 - **Independent review:** I asked for a separate agent, with no knowledge of how the
   code was written, to review it for SOLID principles and production standards. It ran
   the build and tests itself and reported findings with file-and-line evidence; I decided
-  which to fix (for example, rejecting orders that trade nothing with 422, and documenting
-  rather than capping memory growth) and which to leave (a pluggable price source, which
-  the brief's fixed price does not need).
+  which to fix (for example, rejecting orders that trade nothing with 422) and which to
+  leave (a pluggable price source, which the brief's fixed price does not need). A second
+  independent review, done before sharing the repository, led me to cap memory
+  (`MAX_STORED_ORDERS`, `MAX_IDEMPOTENCY_KEYS`), make the per-IP rate limit count only
+  failed authentication, add a market holiday list and a shutdown delay, and make the
+  idempotency check treat `"100"` and `"100.00"` as the same amount.
 
 **How it helped**
 

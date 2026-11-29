@@ -84,6 +84,10 @@ export const buildPaths = (config: AppConfig): Record<string, unknown> => ({
             '(IDEMPOTENCY_KEY_REUSED)',
           'ORDER_NOT_EXECUTABLE',
         ),
+        '503': errorResponse(
+          'The in-memory order store is full (MAX_STORED_ORDERS); no new orders until restart',
+          'STORAGE_FULL',
+        ),
       },
     },
     get: {

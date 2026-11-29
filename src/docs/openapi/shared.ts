@@ -25,7 +25,8 @@ export const secured = [{ ApiKeyAuth: [] }];
 export const securedErrorResponses = {
   '401': errorResponse('Missing or invalid API key', 'UNAUTHORIZED'),
   '429': errorResponse(
-    'Too many requests: per-IP limit (RATE_LIMITED) or per-partner quota ' +
+    'Too many requests: too many failed authentication attempts from this IP (RATE_LIMITED) ' +
+      'or the per-partner quota is used up ' +
       '(PARTNER_QUOTA_EXCEEDED); see Retry-After',
     'RATE_LIMITED',
   ),

@@ -18,7 +18,8 @@ export type PriceSource = (typeof PRICE_SOURCES)[number];
 export const EXECUTION_REASONS = [
   'MARKET_OPEN', // market is open now: execute immediately
   'BEFORE_MARKET_OPEN', // weekday, before open: execute at today's open
-  'AFTER_MARKET_CLOSE', // weekday, after close: execute at next weekday's open
-  'WEEKEND', // Saturday/Sunday: execute at Monday's open
+  'AFTER_MARKET_CLOSE', // weekday, after close: execute at the next trading day's open
+  'WEEKEND', // Saturday/Sunday: execute at the next trading day's open
+  'MARKET_HOLIDAY', // exchange holiday: execute at the next trading day's open
 ] as const;
 export type ExecutionReason = (typeof EXECUTION_REASONS)[number];

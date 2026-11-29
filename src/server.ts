@@ -17,8 +17,6 @@ import { ConfigError, loadConfig } from './config/app.config';
 import { AppLifecycle, registerProcessHandlers } from './utils/process';
 import { createLogger } from './utils/logger';
 
-/** Time allowed for in-flight requests to finish on SIGTERM/SIGINT. */
-const SHUTDOWN_GRACE_MS = 10_000;
 /** After an uncaught error the state is suspect: drain briefly, then exit. */
 const FATAL_GRACE_MS = 3_000;
 
@@ -101,37 +99,43 @@ const start = (): void => {
   server.keepAliveTimeout = 65_000;
 
   /**
-   * Graceful shutdown: fail readiness so no new traffic arrives, stop accepting
-   * connections, let in-flight requests finish, then exit. Force-exit after a grace period.
+   * Graceful shutdown:
+   *  1. fail readiness (503) so the load balancer stops sending new traffic, but keep
+   *     serving for `delayMs` while it notices (SHUTDOWN_DELAY_MS, e.g. 5 s on Kubernetes);
+   *  2. stop accepting connections and let in-flight requests finish;
+   *  3. exit, or force the exit after `timeoutMs`.
    */
-  const shutdown = (reason: string, exitCode: 0 | 1, graceMs: number): void => {
+  const shutdown = (reason: string, exitCode: 0 | 1, delayMs: number, timeoutMs: number): void => {
     if (lifecycle.isDraining) return;
     lifecycle.startDraining();
-    logger.info({ reason }, 'Shutting down: draining connections');
+    logger.info({ reason, delayMs }, 'Shutting down: draining connections');
 
-    server.close(() => {
-      logger.info('HTTP server closed');
-      process.exit(exitCode);
-    });
-    server.closeIdleConnections();
+    setTimeout(() => {
+      server.close(() => {
+        logger.info('HTTP server closed');
+        process.exit(exitCode);
+      });
+      server.closeIdleConnections();
+    }, delayMs).unref();
     setTimeout(() => {
       logger.warn('Grace period elapsed; forcing exit');
       process.exit(exitCode === 0 ? 1 : exitCode);
-    }, graceMs).unref();
+    }, delayMs + timeoutMs).unref();
   };
 
+  const { delayMs, timeoutMs } = config.shutdown;
   process.on('SIGTERM', () => {
-    shutdown('SIGTERM', 0, SHUTDOWN_GRACE_MS);
+    shutdown('SIGTERM', 0, delayMs, timeoutMs);
   });
   process.on('SIGINT', () => {
-    shutdown('SIGINT', 0, SHUTDOWN_GRACE_MS);
+    shutdown('SIGINT', 0, delayMs, timeoutMs);
   });
   registerProcessHandlers(process, logger, (reason) => {
     if (lifecycle.isDraining) {
       // Already shutting down (e.g. a second fatal error): exit now.
       process.exit(1);
     }
-    shutdown(reason, 1, FATAL_GRACE_MS);
+    shutdown(reason, 1, 0, FATAL_GRACE_MS);
   });
 };
 

@@ -28,7 +28,7 @@ The tests focus on behaviour and edge cases:
   always add up to the total, every line within one cent of its exact share, value never
   exceeds the amount).
 - **Scheduler** – every weekday, exact open and close, weekends, dates that differ
-  between UTC and New York, both daylight-saving transitions, a non-US market.
+  between UTC and New York, both daylight-saving transitions, holidays, a non-US market.
 - **Order service** – orchestration with hand-written fakes (clock, id generator,
   scheduler, audit), rejection of orders that trade nothing, save failures.
 - **Repository** – empty history, newest-first ordering, paging, filtering, isolation

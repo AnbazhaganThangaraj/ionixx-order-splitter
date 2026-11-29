@@ -108,12 +108,12 @@ data: `perf/results/before-optimisation.json` and `perf/results/concurrent-50.js
   ~0.75 ms; a typical 2–10 stock portfolio ~0.15–0.2 ms.
 - **The idempotent replay is cheaper than a normal create**, because it skips the
   calculation and returns the stored response.
-- **Memory grows without bound.** The process reached ~1.55 GB resident memory with
-  ~176,000 orders (roughly 9 KB per order including V8 overhead and idempotency records).
-  That is inherent to the brief's in-memory, no-persistence design and fine for a POC,
-  but a long-running instance would eventually run out of memory. In production, orders
-  belong in a database (PostgreSQL), which removes this limit; for a long-running POC a
-  configurable cap on stored orders would be the stopgap.
+- **Memory grows with every stored order.** The process reached ~1.55 GB resident memory
+  with ~176,000 orders (roughly 9 KB per order including V8 overhead and idempotency
+  records). The load test lifts the caps for this measurement; in normal running,
+  `MAX_STORED_ORDERS` (default 100,000) and `MAX_IDEMPOTENCY_KEYS` (default 50,000) bound
+  memory, so a long-running instance answers `503 STORAGE_FULL` instead of running out of
+  memory. In production, orders belong in a database (PostgreSQL), which removes the limit.
 - **One Node.js process uses one CPU core** for request handling. Throughput scales by
   running several processes (one per core, or several container replicas), which requires
   the shared order store, rate limits and idempotency records described in

@@ -85,6 +85,9 @@ const startServer = (): Promise<ChildProcess> =>
         RATE_LIMIT_MAX: '100000',
         RATE_LIMIT_WINDOW_MS: '1000',
         PARTNER_RATE_LIMIT_MAX: '1000000',
+        // The run stores ~180,000 orders; lift the memory caps so they don't cut it short.
+        MAX_STORED_ORDERS: '10000000',
+        MAX_IDEMPOTENCY_KEYS: '10000000',
       },
       // Logs are produced (realistic cost) but discarded.
       stdio: ['ignore', 'ignore', 'inherit'],

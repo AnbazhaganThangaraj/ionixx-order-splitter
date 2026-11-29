@@ -113,6 +113,60 @@ describe('WeekdayMarketScheduler (America/New_York, 09:30-16:00)', () => {
     });
   });
 
+  describe('holidays (MARKET_HOLIDAYS)', () => {
+    // Official NYSE 2026 holidays around Thanksgiving and Christmas.
+    const withHolidays = new WeekdayMarketScheduler({
+      timeZone: 'America/New_York',
+      openTime: '09:30',
+      closeTime: '16:00',
+      holidays: ['2026-11-26', '2026-12-25', '2027-01-01'],
+    });
+    const on = (isoUtc: string) => withHolidays.nextExecution(new Date(isoUtc));
+
+    it('on a holiday -> next trading day at open', () => {
+      // Thanksgiving, Thu 2026-11-26 11:00 EST
+      expect(on('2026-11-26T16:00:00Z')).toEqual({
+        executeAt: '2026-11-27T09:30:00.000-05:00',
+        timeZone: 'America/New_York',
+        reason: 'MARKET_HOLIDAY',
+      });
+    });
+
+    it('after close the day before a holiday -> skips the holiday', () => {
+      // Wed 2026-11-25 17:00 EST
+      expect(on('2026-11-25T22:00:00Z')).toMatchObject({
+        executeAt: '2026-11-27T09:30:00.000-05:00',
+        reason: 'AFTER_MARKET_CLOSE',
+      });
+    });
+
+    it('a holiday on Friday plus the weekend -> Monday', () => {
+      // Christmas, Fri 2026-12-25
+      expect(on('2026-12-25T15:00:00Z')).toMatchObject({
+        executeAt: '2026-12-28T09:30:00.000-05:00',
+        reason: 'MARKET_HOLIDAY',
+      });
+    });
+
+    it('a weekend followed by a holiday -> the first trading day after both', () => {
+      // Sat 2026-12-26; Mon 28 is open in this list, so check New Year instead:
+      // Thu 2026-12-31 after close -> Fri 2027-01-01 is a holiday -> Mon 2027-01-04
+      expect(on('2026-12-31T22:00:00Z')).toMatchObject({
+        executeAt: '2027-01-04T09:30:00.000-05:00',
+        reason: 'AFTER_MARKET_CLOSE',
+      });
+    });
+
+    it('decides the date in the exchange time zone, not UTC', () => {
+      // 2026-11-27 02:00 UTC is still Thanksgiving evening (21:00 EST) in New York
+      expect(on('2026-11-27T02:00:00Z').reason).toBe('MARKET_HOLIDAY');
+    });
+
+    it('without holidays configured, a holiday is an ordinary weekday', () => {
+      expect(at('2026-11-26T16:00:00Z').reason).toBe('MARKET_OPEN');
+    });
+  });
+
   it('works for other configured markets', () => {
     const london = new WeekdayMarketScheduler({
       timeZone: 'Europe/London',

@@ -44,6 +44,23 @@ describe('Idempotency-Key', () => {
     expect(retry.headers['idempotent-replayed']).toBe('true');
   });
 
+  it('treats the same amount written differently ("100", "100.00", 100) as the same request', async () => {
+    const { app } = buildTestApp();
+    const send = (totalAmount: string | number) =>
+      request(app)
+        .post(ORDERS)
+        .set('Idempotency-Key', 'k')
+        .send({ ...briefExampleRequest, totalAmount });
+
+    const first = await send('100');
+    const asDecimal = await send('100.00');
+    const asNumber = await send(100);
+
+    expect(asDecimal.headers['idempotent-replayed']).toBe('true');
+    expect(asNumber.headers['idempotent-replayed']).toBe('true');
+    expect(asNumber.body.orderId).toBe(first.body.orderId);
+  });
+
   it('rejects reusing a key with a different body (422)', async () => {
     const { app } = buildTestApp();
     await request(app).post(ORDERS).set('Idempotency-Key', 'k').send(briefExampleRequest);

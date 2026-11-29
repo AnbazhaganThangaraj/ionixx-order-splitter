@@ -66,6 +66,18 @@ describe('InMemoryIdempotencyStore', () => {
   });
 });
 
+describe('InMemoryIdempotencyStore size limit', () => {
+  it('drops the oldest record when maxRecords is reached', async () => {
+    const store = new InMemoryIdempotencyStore({ now: () => new Date(0) }, 60_000, 2);
+    await store.begin('p:first', 'h');
+    await store.begin('p:second', 'h');
+    await store.begin('p:third', 'h'); // full: "first" is dropped
+
+    await expect(store.begin('p:first', 'other')).resolves.toEqual({ kind: 'started' });
+    await expect(store.begin('p:third', 'h')).resolves.toEqual({ kind: 'in-progress' });
+  });
+});
+
 describe('InMemoryIdempotencyStore expiry order', () => {
   it('expires old records while keeping newer ones', async () => {
     let now = 0;

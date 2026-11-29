@@ -99,7 +99,7 @@ Response: `201`
 
 ```json
 {
-  "orderId": "d6cd6c41-c34a-4db7-8430-4ffaa9752d6e",
+  "orderId": "133268de-8562-42c5-af0c-3d05aecbbe93",
   "partnerId": "anonymous",
   "orderType": "BUY",
   "status": "SCHEDULED",
@@ -134,12 +134,12 @@ Response: `201`
     "residualAmount": "0.00"
   },
   "execution": {
-    "executeAt": "2026-11-26T09:30:00.000-05:00",
+    "executeAt": "2026-11-30T09:30:00.000-05:00",
     "timeZone": "America/New_York",
-    "reason": "BEFORE_MARKET_OPEN"
+    "reason": "WEEKEND"
   },
   "warnings": [],
-  "createdAt": "2026-11-26T07:53:50.164Z"
+  "createdAt": "2026-11-29T15:53:36.359Z"
 }
 ```
 
@@ -160,7 +160,7 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
 
 ```json
 {
-  "orderId": "010573d2-45a7-4c89-b256-8d535db25d41",
+  "orderId": "611ae183-d206-48b4-99d2-c37970fc736c",
   "partnerId": "anonymous",
   "orderType": "SELL",
   "status": "SCHEDULED",
@@ -205,12 +205,12 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
     "residualAmount": "0.00"
   },
   "execution": {
-    "executeAt": "2026-11-26T09:30:00.000-05:00",
+    "executeAt": "2026-11-30T09:30:00.000-05:00",
     "timeZone": "America/New_York",
-    "reason": "BEFORE_MARKET_OPEN"
+    "reason": "WEEKEND"
   },
   "warnings": [],
-  "createdAt": "2026-11-26T07:53:50.174Z"
+  "createdAt": "2026-11-29T15:53:36.382Z"
 }
 ```
 
@@ -235,7 +235,7 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
 
 ```json
 {
-  "orderId": "25d8b7b1-4e14-4a90-b27b-2260ce33b304",
+  "orderId": "bbb51690-7feb-4142-bd42-de4abd5f9a62",
   "partnerId": "anonymous",
   "orderType": "BUY",
   "status": "SCHEDULED",
@@ -270,12 +270,12 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
     "residualAmount": "0.04"
   },
   "execution": {
-    "executeAt": "2026-11-26T09:30:00.000-05:00",
+    "executeAt": "2026-11-30T09:30:00.000-05:00",
     "timeZone": "America/New_York",
-    "reason": "BEFORE_MARKET_OPEN"
+    "reason": "WEEKEND"
   },
   "warnings": [],
-  "createdAt": "2026-11-26T07:53:50.180Z"
+  "createdAt": "2026-11-29T15:53:36.394Z"
 }
 ```
 
@@ -297,8 +297,7 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
 ```
 
 Both calls return `201` with the same `orderId`
-(`ceb06b40-ac60-45aa-a761-e0145f18fa3f`); the second also has
-`Idempotent-Replayed: true`.
+(`f07be838-f4c1-4980-bdcb-2be27be3bbf8`); the second also has `Idempotent-Replayed: true`.
 
 #### Reusing the key with a different body is rejected
 
@@ -318,7 +317,7 @@ Response: `422`
     "message": "This Idempotency-Key was already used with a different request body; use a new key for a new request, or resend the original body to get the original response",
     "details": []
   },
-  "requestId": "034db489-b16b-46b3-a334-88aff8b2930d"
+  "requestId": "a49847aa-ef4b-45e0-8ba5-4ee6d16ac03f"
 }
 ```
 
@@ -342,18 +341,18 @@ Response: `200`
 {
   "data": [
     {
-      "orderId": "ceb06b40-ac60-45aa-a761-e0145f18fa3f",
+      "orderId": "f07be838-f4c1-4980-bdcb-2be27be3bbf8",
       "orderType": "BUY",
       "status": "SCHEDULED",
       "totalAmount": "100.00",
-      "createdAt": "2026-11-26T07:53:50.186Z"
+      "createdAt": "2026-11-29T15:53:36.407Z"
     },
     {
-      "orderId": "25d8b7b1-4e14-4a90-b27b-2260ce33b304",
+      "orderId": "bbb51690-7feb-4142-bd42-de4abd5f9a62",
       "orderType": "BUY",
       "status": "SCHEDULED",
       "totalAmount": "1000.00",
-      "createdAt": "2026-11-26T07:53:50.180Z"
+      "createdAt": "2026-11-29T15:53:36.394Z"
     }
   ],
   "pagination": {
@@ -369,7 +368,7 @@ Response: `200`
 Use an `orderId` returned when the order was created (here, the order from example 1).
 
 ```bash
-curl -s http://localhost:3000/api/v1/orders/d6cd6c41-c34a-4db7-8430-4ffaa9752d6e
+curl -s http://localhost:3000/api/v1/orders/133268de-8562-42c5-af0c-3d05aecbbe93
 ```
 
 <details>
@@ -377,7 +376,7 @@ curl -s http://localhost:3000/api/v1/orders/d6cd6c41-c34a-4db7-8430-4ffaa9752d6e
 
 ```json
 {
-  "orderId": "d6cd6c41-c34a-4db7-8430-4ffaa9752d6e",
+  "orderId": "133268de-8562-42c5-af0c-3d05aecbbe93",
   "partnerId": "anonymous",
   "orderType": "BUY",
   "status": "SCHEDULED",
@@ -412,12 +411,12 @@ curl -s http://localhost:3000/api/v1/orders/d6cd6c41-c34a-4db7-8430-4ffaa9752d6e
     "residualAmount": "0.00"
   },
   "execution": {
-    "executeAt": "2026-11-26T09:30:00.000-05:00",
+    "executeAt": "2026-11-30T09:30:00.000-05:00",
     "timeZone": "America/New_York",
-    "reason": "BEFORE_MARKET_OPEN"
+    "reason": "WEEKEND"
   },
   "warnings": [],
-  "createdAt": "2026-11-26T07:53:50.164Z"
+  "createdAt": "2026-11-29T15:53:36.359Z"
 }
 ```
 
@@ -450,7 +449,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "eeffba5c-c3d7-4eba-9904-708b257eff5f"
+  "requestId": "6d359b9c-f6df-4ed2-bc31-faf645a034fd"
 }
 ```
 
@@ -486,7 +485,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "77e32218-af37-469b-b222-c750be4c47b8"
+  "requestId": "f53807e9-ff44-4029-8da4-3931d4e74607"
 }
 ```
 
@@ -512,7 +511,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "28b5993c-806c-482f-8c4f-94c26fcb6809"
+  "requestId": "72ac26c3-ee05-4301-afde-4e44bba21b98"
 }
 ```
 
@@ -541,7 +540,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "28181d05-3dfa-4041-8954-b46a3af385e9"
+  "requestId": "4761bc43-45be-45f4-94cd-bfa87d088a50"
 }
 ```
 
@@ -573,7 +572,7 @@ Response: `422`
       }
     ]
   },
-  "requestId": "2d0130b7-ef3f-4995-8bf4-111db66a80ed"
+  "requestId": "712cbb25-3722-481a-807a-143bcaa599b4"
 }
 ```
 
@@ -593,7 +592,7 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
 
 ```json
 {
-  "orderId": "996f866b-04cd-4c70-a2e1-3bb8870c981d",
+  "orderId": "d820f0e2-ab38-4776-be8d-7382a6735d5a",
   "partnerId": "anonymous",
   "orderType": "BUY",
   "status": "SCHEDULED",
@@ -628,14 +627,14 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
     "residualAmount": "0.10"
   },
   "execution": {
-    "executeAt": "2026-11-26T09:30:00.000-05:00",
+    "executeAt": "2026-11-30T09:30:00.000-05:00",
     "timeZone": "America/New_York",
-    "reason": "BEFORE_MARKET_OPEN"
+    "reason": "WEEKEND"
   },
   "warnings": [
     "TSLA: allocated amount 0.01 is too small to trade any shares at 5000.00 with 3 decimal places; the full amount is reported as residual cash"
   ],
-  "createdAt": "2026-11-26T07:53:50.249Z"
+  "createdAt": "2026-11-29T15:53:36.523Z"
 }
 ```
 
@@ -663,7 +662,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "453faf16-72fa-41b4-8a15-8c8a5ae327d3"
+  "requestId": "b5907e75-f4a6-43d5-9f77-7d5c6054c3b6"
 }
 ```
 
@@ -684,7 +683,7 @@ Response: `415`
     "message": "Content-Type must be application/json (got \"text/plain\")",
     "details": []
   },
-  "requestId": "c2435561-26e5-4b37-b5ad-916cd033e2dd"
+  "requestId": "f6f520fd-ff1a-49d5-90e6-5e0cca242e13"
 }
 ```
 
@@ -703,7 +702,7 @@ Response: `404`
     "message": "Order 3f8e1c52-0000-4000-8000-000000000000 not found",
     "details": []
   },
-  "requestId": "bb349e98-1a1e-4e55-bbd0-20a981ba330c"
+  "requestId": "af7996fc-33b5-4a5e-af2f-3c1c65f2f785"
 }
 ```
 
@@ -727,7 +726,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "84c4f636-369d-44fd-a635-f95f8ceafe2b"
+  "requestId": "d327ef5d-0c07-468d-b848-c59284f50ac3"
 }
 ```
 
@@ -755,7 +754,7 @@ Response: `400`
       }
     ]
   },
-  "requestId": "47f1536a-275e-4f45-9f16-cbefc38e8709"
+  "requestId": "4f163315-db60-4470-8e79-ba3c60ececc5"
 }
 ```
 
@@ -776,7 +775,7 @@ Response: `405`
     "message": "Method DELETE is not allowed on /api/v1/orders; allowed: GET, POST, HEAD, OPTIONS",
     "details": []
   },
-  "requestId": "a0b06100-6ce1-4318-b7f5-a014a7ff00f3"
+  "requestId": "a0e35b5a-516e-4f93-a297-5c94b9f6baa8"
 }
 ```
 
@@ -802,7 +801,7 @@ Response: `401`
     "message": "API key is missing: send your key in the X-API-Key header",
     "details": []
   },
-  "requestId": "26b8ea31-3c5f-4932-bb93-5af0a6d9d327"
+  "requestId": "7a0f4c8a-6473-4162-81c5-b19095a6197d"
 }
 ```
 
@@ -820,7 +819,7 @@ Response: `401`
     "message": "API key is invalid: check the X-API-Key header value",
     "details": []
   },
-  "requestId": "5079276b-1df4-4ed7-9389-f195a0af2e12"
+  "requestId": "3c651d91-6bd5-486f-adc0-d06b403c55f6"
 }
 ```
 
@@ -856,15 +855,17 @@ not checked against what the user owns.
 **5. Execution time.** Decided in the exchange time zone (default New York,
 09:30–16:00, Monday–Friday):
 
-| Order placed                 | Executes             | `reason`             |
-| ---------------------------- | -------------------- | -------------------- |
-| Weekday, before open         | Today at open        | `BEFORE_MARKET_OPEN` |
-| Weekday, during market hours | Immediately          | `MARKET_OPEN`        |
-| Weekday, at or after close   | Next weekday at open | `AFTER_MARKET_CLOSE` |
-| Saturday or Sunday           | Monday at open       | `WEEKEND`            |
+| Order placed                 | Executes                 | `reason`             |
+| ---------------------------- | ------------------------ | -------------------- |
+| Weekday, before open         | Today at open            | `BEFORE_MARKET_OPEN` |
+| Weekday, during market hours | Immediately              | `MARKET_OPEN`        |
+| Weekday, at or after close   | Next trading day at open | `AFTER_MARKET_CLOSE` |
+| Saturday or Sunday           | Next trading day at open | `WEEKEND`            |
+| Exchange holiday             | Next trading day at open | `MARKET_HOLIDAY`     |
 
-`executeAt` is an ISO-8601 timestamp with the exchange's UTC offset, and it handles
-daylight-saving changes. **Public holidays are not considered** (see Assumptions).
+A trading day is a weekday that is not in `MARKET_HOLIDAYS` (`.env.example` lists the
+official NYSE holidays for 2026–2027). `executeAt` is an ISO-8601 timestamp with the
+exchange's UTC offset, and it handles daylight-saving changes.
 
 **6. Exact arithmetic.** All money, percentage, price and quantity calculations use
 `decimal.js`; JavaScript floating-point numbers are never used for these values.
@@ -983,8 +984,10 @@ Jest, so it has not been applied.
   they are not checked.
 - **Execution:** New York, 09:30–16:00, Monday–Friday (configurable). "Immediately" means
   at the request time: this service schedules orders, it does not send them to a broker.
-  **No holiday calendar** (e.g. Thanksgiving would still be scheduled); the scheduler is
-  behind an interface so a real exchange calendar can replace it.
+  **Holidays** come from `MARKET_HOLIDAYS`; **early closes** (e.g. 1 PM the day after
+  Thanksgiving) are not modelled. The scheduler is behind an interface, so a full exchange
+  calendar from a data provider can replace it.
 - **In-memory state** (orders, rate-limit counters, idempotency records) is per process
-  and lost on restart, as the brief requires; memory grows with every stored order.
+  and lost on restart, as the brief requires. Memory is bounded by `MAX_STORED_ORDERS`
+  (new orders then get `503 STORAGE_FULL`) and `MAX_IDEMPOTENCY_KEYS`.
 - **Clients are partner servers**, not browsers: no CORS.

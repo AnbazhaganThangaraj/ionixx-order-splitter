@@ -24,8 +24,9 @@ export const buildOpenApiDocument = (config: AppConfig): Record<string, unknown>
       'fractional share quantity per stock, when the order should execute, and order history. ' +
       `Current settings: default price USD ${config.order.defaultStockPrice}, ` +
       `quantity precision ${config.order.quantityPrecision} decimal places, market ` +
-      `${config.market.timeZone} ${config.market.openTime}-${config.market.closeTime} Mon-Fri ` +
-      '(no holiday calendar). Data is held in memory and lost on restart. ' +
+      `${config.market.timeZone} ${config.market.openTime}-${config.market.closeTime} Mon-Fri, ` +
+      `${config.market.holidays.length} configured holiday(s). ` +
+      'Data is held in memory and lost on restart. ' +
       (!config.auth.disabled
         ? 'Authentication: send your partner API key in the X-API-Key header.'
         : 'Authentication is DISABLED on this instance (development mode).'),

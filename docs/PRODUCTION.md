@@ -15,7 +15,7 @@ Every request passes through these layers, in this order (`src/app.ts`):
 | 5   | `recordMountPath()`             | each router    | Keeps the route name correct in logs, including error paths                                               |
 | 6   | `docsSecurityHeaders()`         | `/docs`        | Looser CSP so Swagger UI can load its own scripts and styles                                              |
 | 7   | `noStore()`                     | `/api/v1`      | `Cache-Control: no-store` for financial data                                                              |
-| 8   | `apiRateLimit()`                | `/api/v1`      | Per-IP limit (429 + `Retry-After`), before auth to slow key guessing                                      |
+| 8   | `apiRateLimit()`                | `/api/v1`      | Per-IP limit on **failed** authentication (429 + `Retry-After`), before auth to slow key guessing         |
 | 9   | `apiKeyAuth()`                  | `/api/v1`      | `X-API-Key` check against stored hashes (constant-time), sets the partner id                              |
 | 10  | `partnerRateLimit()`            | `/api/v1`      | Per-partner quota after authentication (429 `PARTNER_QUOTA_EXCEEDED`)                                     |
 | 11  | `jsonBody()`                    | `POST /orders` | 415 unless the body is JSON, then parsing (100 kb limit), only **after** rate limiting and authentication |
@@ -37,8 +37,8 @@ buffer and parse a request body.
   for rotation; keys never logged and redacted by the logger as a safety net.
 - **Authorisation:** orders belong to the partner that created them. Another partner's
   order returns 404, not 403, so order ids cannot be probed.
-- **Abuse protection:** per-IP rate limit (before auth) and per-partner quota (after
-  auth), 100 kb body limit, strict validation that rejects unknown fields and
+- **Abuse protection:** a per-IP limit on failed authentication (before auth, slows key
+  guessing and anonymous floods) and a per-partner quota on all requests (after auth), 100 kb body limit, strict validation that rejects unknown fields and
   prototype-pollution payloads, server timeouts against slow clients.
 - **Audit trail:** structured `audit` events for failed authentication, rate limiting,
   order creation and idempotency replays/conflicts (identifiers only, no amounts).
@@ -55,8 +55,10 @@ The full threat model (STRIDE), key management and the production backlog are in
 ## Operations
 
 - **Health probes:** `/health/live` (process up) and `/health/ready` (accepting traffic).
-- **Graceful shutdown:** on `SIGTERM`, readiness turns 503, new connections are refused,
-  idle keep-alive sockets are closed, in-flight requests finish; forced exit after 10 s.
+- **Graceful shutdown:** on `SIGTERM`, readiness turns 503 and the app keeps serving for
+  `SHUTDOWN_DELAY_MS` (set e.g. 5000 on Kubernetes so the load balancer stops routing
+  first); then new connections are refused, idle keep-alive sockets are closed and
+  in-flight requests finish; forced exit after `SHUTDOWN_TIMEOUT_MS` (10 s).
 - **Fail-fast configuration:** invalid settings, missing authentication configuration
   (unless `AUTH_DISABLED=true` outside production) or production without keys stop the
   process at startup with a clear message.
@@ -77,6 +79,8 @@ per instance and lost on restart. Running several instances needs a shared store
 (PostgreSQL for orders, Redis for rate limits and idempotency) — each sits behind an
 interface or middleware option, so the change is local.
 
-Memory grows with every stored order (about 1.5 GB at ~176,000 orders, see
-[PERFORMANCE.md](PERFORMANCE.md)). That follows from the brief's in-memory design; in
-production the orders belong in a database.
+Memory is bounded by two settings: `MAX_STORED_ORDERS` (default 100,000; new orders then
+get `503 STORAGE_FULL`) and `MAX_IDEMPOTENCY_KEYS` (default 50,000; the oldest key is
+dropped). Size them to the instance's memory: about 1.6 KB per 2-stock order and 30 KB per
+100-stock order (see [PERFORMANCE.md](PERFORMANCE.md)). In production the orders belong in
+a database, which removes the limit.

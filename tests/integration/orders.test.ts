@@ -115,6 +115,21 @@ describe('Orders API', () => {
       });
     });
 
+    it('skips configured market holidays (MARKET_HOLIDAYS)', async () => {
+      // Thanksgiving, Thu 2026-11-26 11:00 New York
+      const { app } = buildTestApp(
+        { MARKET_HOLIDAYS: '2026-11-26' },
+        { clock: fixedClock('2026-11-26T16:00:00.000Z') },
+      );
+      const response = await request(app).post(ORDERS).send(briefExampleRequest);
+
+      expect(response.body.execution).toEqual({
+        executeAt: '2026-11-27T09:30:00.000-05:00',
+        timeZone: 'America/New_York',
+        reason: 'MARKET_HOLIDAY',
+      });
+    });
+
     it('returns 400 with every validation problem listed', async () => {
       const { app } = buildTestApp();
       const response = await request(app)

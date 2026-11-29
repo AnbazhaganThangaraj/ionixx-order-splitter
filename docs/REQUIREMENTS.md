@@ -80,16 +80,17 @@ implemented, which tests prove it, and the use cases covered. Test references ar
 
 ### B. When the order executes
 
-| ID    | Use case                                       | Expected outcome                      | Test                                                                                        |
-| ----- | ---------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| UC-B1 | Weekday before 09:30 New York                  | Today at 09:30 (`BEFORE_MARKET_OPEN`) | `market-scheduler.service.test.ts › before open -> same day at open`                        |
-| UC-B2 | Weekday during market hours                    | Immediately (`MARKET_OPEN`)           | `› during market hours -> immediately…`, `› exactly at open…`, `› one minute before close…` |
-| UC-B3 | Weekday at or after 16:00, each weekday        | Next weekday 09:30; Friday → Monday   | `› exactly at close…`, `› %s after close -> next weekday at open`                           |
-| UC-B4 | Saturday or Sunday                             | Monday 09:30 (`WEEKEND`)              | `› %s -> Monday at open`                                                                    |
-| UC-B5 | Saturday in UTC but Friday evening in New York | Decided in New York time              | `› Saturday in UTC but still Friday evening in New York…`                                   |
-| UC-B6 | Request from India in the evening              | Before the New York open              | `› evening in India is before the New York open`                                            |
-| UC-B7 | Daylight-saving changes (both directions)      | Correct offset (−05:00 / −04:00)      | `› Friday before DST starts…`, `› Friday before DST ends…`                                  |
-| UC-B8 | A different configured market (London)         | Uses that market's hours and zone     | `› works for other configured markets`                                                      |
+| ID    | Use case                                            | Expected outcome                                                 | Test                                                                                              |
+| ----- | --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| UC-B1 | Weekday before 09:30 New York                       | Today at 09:30 (`BEFORE_MARKET_OPEN`)                            | `market-scheduler.service.test.ts › before open -> same day at open`                              |
+| UC-B2 | Weekday during market hours                         | Immediately (`MARKET_OPEN`)                                      | `› during market hours -> immediately…`, `› exactly at open…`, `› one minute before close…`       |
+| UC-B3 | Weekday at or after 16:00, each weekday             | Next weekday 09:30; Friday → Monday                              | `› exactly at close…`, `› %s after close -> next weekday at open`                                 |
+| UC-B4 | Saturday or Sunday                                  | Monday 09:30 (`WEEKEND`)                                         | `› %s -> Monday at open`                                                                          |
+| UC-B9 | Exchange holiday, or after close the day before one | Next trading day 09:30 (`MARKET_HOLIDAY` / `AFTER_MARKET_CLOSE`) | `› on a holiday -> next trading day at open`; `orders.test.ts › skips configured market holidays` |
+| UC-B5 | Saturday in UTC but Friday evening in New York      | Decided in New York time                                         | `› Saturday in UTC but still Friday evening in New York…`                                         |
+| UC-B6 | Request from India in the evening                   | Before the New York open                                         | `› evening in India is before the New York open`                                                  |
+| UC-B7 | Daylight-saving changes (both directions)           | Correct offset (−05:00 / −04:00)                                 | `› Friday before DST starts…`, `› Friday before DST ends…`                                        |
+| UC-B8 | A different configured market (London)              | Uses that market's hours and zone                                | `› works for other configured markets`                                                            |
 
 ### C. Order history
 
@@ -128,35 +129,35 @@ implemented, which tests prove it, and the use cases covered. Test references ar
 
 ### F. Access and abuse
 
-| ID    | Use case                                         | Expected outcome                                     | Test                                                                                                          |
-| ----- | ------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| UC-F1 | Missing or wrong API key                         | 401 (missing vs invalid explained)                   | `auth.test.ts › rejects requests without an API key`; `error-messages.test.ts › key %p -> %s`                 |
-| UC-F2 | Key rotation (two keys for one partner)          | Both work                                            | `auth.test.ts › supports several keys per partner (key rotation)`                                             |
-| UC-F3 | Too many requests from one IP, or one partner    | 429 with `Retry-After`                               | `rate-limit.test.ts`                                                                                          |
-| UC-F4 | Anonymous client sends junk bodies               | 401 and counted by the rate limit; body never parsed | `rate-limit.test.ts › unauthenticated malformed bodies get 401…`                                              |
-| UC-F5 | Server started without authentication configured | Refuses to start with a clear hint                   | `server-process.test.ts › refuses to start when authentication is neither configured nor explicitly disabled` |
+| ID    | Use case                                                                  | Expected outcome                                                   | Test                                                                                                          |
+| ----- | ------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| UC-F1 | Missing or wrong API key                                                  | 401 (missing vs invalid explained)                                 | `auth.test.ts › rejects requests without an API key`; `error-messages.test.ts › key %p -> %s`                 |
+| UC-F2 | Key rotation (two keys for one partner)                                   | Both work                                                          | `auth.test.ts › supports several keys per partner (key rotation)`                                             |
+| UC-F3 | Repeated failed authentication from one IP, or one partner over its quota | 429 with `Retry-After`; a partner on one IP can use its full quota | `rate-limit.test.ts`                                                                                          |
+| UC-F4 | Anonymous client sends junk bodies                                        | 401 and counted by the rate limit; body never parsed               | `rate-limit.test.ts › unauthenticated malformed bodies get 401…`                                              |
+| UC-F5 | Server started without authentication configured                          | Refuses to start with a clear hint                                 | `server-process.test.ts › refuses to start when authentication is neither configured nor explicitly disabled` |
 
 ### G. Operations
 
-| ID    | Use case                                    | Expected outcome                                                                         | Test                                                                          |
-| ----- | ------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| UC-G1 | Every request                               | One log line with `durationMs`, route template, status and request id; no bodies or keys | `orders.test.ts › observability`                                              |
-| UC-G2 | Orchestrator health probes                  | `/health/live` and `/health/ready`                                                       | `health.test.ts`                                                              |
-| UC-G3 | Graceful shutdown (SIGTERM)                 | Readiness 503, in-flight requests finish, exit 0                                         | `server-process.test.ts › starts, serves requests and shuts down gracefully…` |
-| UC-G4 | Port already in use / invalid configuration | Clear fatal message, exit 1                                                              | `server-process.test.ts › exits with code 1…`                                 |
-| UC-G5 | Unhandled rejection or uncaught exception   | Structured fatal log, drain, exit 1                                                      | `process-handlers.test.ts`                                                    |
-| UC-G6 | Storage failure during a request            | Generic 500, details only in logs                                                        | `orders.test.ts › returns a generic 500 without leaking internals…`           |
+| ID    | Use case                                    | Expected outcome                                                                         | Test                                                                                                                              |
+| ----- | ------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| UC-G1 | Every request                               | One log line with `durationMs`, route template, status and request id; no bodies or keys | `orders.test.ts › observability`                                                                                                  |
+| UC-G2 | Orchestrator health probes                  | `/health/live` and `/health/ready`                                                       | `health.test.ts`                                                                                                                  |
+| UC-G3 | Graceful shutdown (SIGTERM)                 | Readiness 503, keeps serving for `SHUTDOWN_DELAY_MS`, in-flight requests finish, exit 0  | `server-process.test.ts › starts, serves requests and shuts down gracefully…`, `› with SHUTDOWN_DELAY_MS, fails readiness first…` |
+| UC-G4 | Port already in use / invalid configuration | Clear fatal message, exit 1                                                              | `server-process.test.ts › exits with code 1…`                                                                                     |
+| UC-G5 | Unhandled rejection or uncaught exception   | Structured fatal log, drain, exit 1                                                      | `process-handlers.test.ts`                                                                                                        |
+| UC-G6 | Storage failure during a request            | Generic 500, details only in logs                                                        | `orders.test.ts › returns a generic 500 without leaking internals…`                                                               |
 
 ## Deliberately out of scope
 
 These are documented decisions, not gaps (see README › Assumptions and
 [ANSWERS.md](../ANSWERS.md) › 2 and 4):
 
-| Not covered                 | Why                                                                                                            |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Public holidays             | The brief says only Monday–Friday; the scheduler is behind an interface so an exchange calendar can replace it |
-| Checking holdings for SELL  | Holdings are not part of the input                                                                             |
-| Sending orders to a broker  | The brief asks when to execute, not to execute; orders are `SCHEDULED`                                         |
-| Live market prices          | The brief fixes the price at $100 unless the partner supplies one                                              |
-| Currencies other than USD   | The fixed $100 price is a USD price                                                                            |
-| Persistence across restarts | The brief requires that data does not survive a restart                                                        |
+| Not covered                 | Why                                                                                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Early closes (half days)    | Holidays are configurable (`MARKET_HOLIDAYS`); early closes need a full exchange calendar, which can replace the scheduler behind its interface |
+| Checking holdings for SELL  | Holdings are not part of the input                                                                                                              |
+| Sending orders to a broker  | The brief asks when to execute, not to execute; orders are `SCHEDULED`                                                                          |
+| Live market prices          | The brief fixes the price at $100 unless the partner supplies one                                                                               |
+| Currencies other than USD   | The fixed $100 price is a USD price                                                                                                             |
+| Persistence across restarts | The brief requires that data does not survive a restart                                                                                         |

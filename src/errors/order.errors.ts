@@ -24,3 +24,14 @@ export class OrderNotExecutableError extends DomainError {
     this.name = 'OrderNotExecutableError';
   }
 }
+
+/** The in-memory order store has reached its configured size (MAX_STORED_ORDERS). */
+export class StorageFullError extends DomainError {
+  constructor(public readonly maxOrders: number) {
+    super(
+      `Order storage is full (${maxOrders} orders, MAX_STORED_ORDERS). Orders are kept in ` +
+        'memory until the service restarts; no new orders can be accepted until then.',
+    );
+    this.name = 'StorageFullError';
+  }
+}

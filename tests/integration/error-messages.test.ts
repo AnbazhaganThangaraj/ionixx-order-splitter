@@ -334,12 +334,16 @@ describe('Error messages by use case', () => {
 
   describe('limits and retries', () => {
     it('IP rate limit: states the limit and when to retry', async () => {
-      const { app } = buildTestApp({ RATE_LIMIT_MAX: '1', RATE_LIMIT_WINDOW_MS: '60000' });
-      await request(app).get(ORDERS);
-      const response = await request(app).get(ORDERS);
+      const { app } = buildTestApp({
+        API_KEYS: `partner-a:${KEY}`,
+        RATE_LIMIT_MAX: '1',
+        RATE_LIMIT_WINDOW_MS: '60000',
+      });
+      await request(app).get(ORDERS).set('X-API-Key', 'wrong');
+      const response = await request(app).get(ORDERS).set('X-API-Key', 'wrong');
 
       expect(response.body.error.message).toMatch(
-        /^Too many requests from this IP address \(limit 1 per 1 min\); retry in \d+ s$/,
+        /^Too many failed authentication attempts from this IP address \(limit 1 per 1 min\); retry in \d+ s$/,
       );
     });
 

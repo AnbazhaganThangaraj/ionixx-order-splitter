@@ -23,8 +23,27 @@ describe('loadConfig', () => {
       timeZone: 'America/New_York',
       openTime: '09:30',
       closeTime: '16:00',
+      holidays: [],
     });
+    expect(config.storage.maxOrders).toBe(100_000);
+    expect(config.idempotency.maxKeys).toBe(50_000);
   });
+
+  it('reads market holidays as a list of dates', () => {
+    expect(load({ MARKET_HOLIDAYS: '2026-11-26, 2026-12-25,' }).market.holidays).toEqual([
+      '2026-11-26',
+      '2026-12-25',
+    ]);
+  });
+
+  it.each(['26-11-2026', '2026-02-30', 'thanksgiving', '2026-11-26;2026-12-25'])(
+    'rejects invalid MARKET_HOLIDAYS %p',
+    (value) => {
+      expect(() => load({ MARKET_HOLIDAYS: value })).toThrow(
+        /MARKET_HOLIDAYS: must be comma-separated dates/,
+      );
+    },
+  );
 
   it('reads overrides from the environment', () => {
     const config = load({
@@ -43,6 +62,7 @@ describe('loadConfig', () => {
       timeZone: 'Europe/London',
       openTime: '08:00',
       closeTime: '16:30',
+      holidays: [],
     });
   });
 

@@ -1,3 +1,4 @@
+import { StorageFullError } from '../../../src/errors/order.errors';
 import { InMemoryOrderRepository } from '../../../src/repositories/in-memory-order.repository';
 import { makeOrder } from '../../fixtures/order-factory';
 
@@ -118,6 +119,17 @@ describe('InMemoryOrderRepository', () => {
     await repository.save(makeOrder());
     const afterRestart = new InMemoryOrderRepository();
     await expect(afterRestart.list(page())).resolves.toEqual({ items: [], total: 0 });
+  });
+});
+
+describe('InMemoryOrderRepository size limit', () => {
+  it('rejects new orders with StorageFullError once maxOrders are stored', async () => {
+    const repository = new InMemoryOrderRepository(2);
+    await repository.save(makeOrder());
+    await repository.save(makeOrder());
+
+    await expect(repository.save(makeOrder())).rejects.toBeInstanceOf(StorageFullError);
+    await expect(repository.list(page())).resolves.toMatchObject({ total: 2 });
   });
 });
 

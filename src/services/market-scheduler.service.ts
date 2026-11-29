@@ -20,12 +20,14 @@ export interface MarketHours {
   readonly openTime: string;
   /** Session close, "HH:mm" in the exchange time zone (exclusive). */
   readonly closeTime: string;
+  /** Weekdays the exchange is closed, "YYYY-MM-DD" in the exchange time zone. */
+  readonly holidays?: readonly string[];
 }
 
 /**
- * Decides when an order should be executed. Kept behind an interface so a real
- * exchange calendar (holidays, half days) can replace the POC implementation
- * without touching the order service.
+ * Decides when an order should be executed. Kept behind an interface so a richer
+ * exchange calendar (e.g. half days from a data provider) can replace this
+ * implementation without touching the order service.
  */
 export interface MarketScheduler {
   nextExecution(requestedAt: Date): OrderExecution;
@@ -35,13 +37,15 @@ export interface MarketScheduler {
 const SATURDAY = 6;
 
 /**
- * POC rule — markets are open Monday to Friday between openTime and closeTime
- * in the exchange time zone. Public holidays are NOT considered.
+ * Markets are open Monday to Friday between openTime and closeTime in the exchange time
+ * zone, except on the configured holidays (MARKET_HOLIDAYS). A "trading day" is a weekday
+ * that is not a holiday. Early closes (half days) are not modelled.
  *
- *  - weekday, before open   -> today at open           (BEFORE_MARKET_OPEN)
- *  - weekday, during hours  -> immediately             (MARKET_OPEN)
- *  - weekday, at/after close -> next weekday at open   (AFTER_MARKET_CLOSE)
- *  - Saturday / Sunday      -> Monday at open          (WEEKEND)
+ *  - Saturday / Sunday        -> next trading day at open   (WEEKEND)
+ *  - holiday                  -> next trading day at open   (MARKET_HOLIDAY)
+ *  - trading day, before open -> today at open              (BEFORE_MARKET_OPEN)
+ *  - trading day, during hours -> immediately               (MARKET_OPEN)
+ *  - trading day, at/after close -> next trading day at open (AFTER_MARKET_CLOSE)
  *
  * All comparisons happen in the exchange time zone (Luxon), so the result is
  * correct whatever the server's or the partner's own time zone is, and across
@@ -50,17 +54,22 @@ const SATURDAY = 6;
 export class WeekdayMarketScheduler implements MarketScheduler {
   private readonly open: { hour: number; minute: number };
   private readonly close: { hour: number; minute: number };
+  private readonly holidays: ReadonlySet<string>;
 
   constructor(private readonly hours: MarketHours) {
     this.open = WeekdayMarketScheduler.parseTime(hours.openTime);
     this.close = WeekdayMarketScheduler.parseTime(hours.closeTime);
+    this.holidays = new Set(hours.holidays ?? []);
   }
 
   nextExecution(requestedAt: Date): OrderExecution {
     const now = DateTime.fromJSDate(requestedAt, { zone: this.hours.timeZone });
 
     if (!WeekdayMarketScheduler.isWeekday(now)) {
-      return this.plan(this.nextWeekdayOpen(now), 'WEEKEND');
+      return this.plan(this.nextTradingDayOpen(now), 'WEEKEND');
+    }
+    if (this.isHoliday(now)) {
+      return this.plan(this.nextTradingDayOpen(now), 'MARKET_HOLIDAY');
     }
 
     const todayOpen = this.atTime(now, this.open);
@@ -68,15 +77,19 @@ export class WeekdayMarketScheduler implements MarketScheduler {
 
     if (now < todayOpen) return this.plan(todayOpen, 'BEFORE_MARKET_OPEN');
     if (now < todayClose) return this.plan(now, 'MARKET_OPEN');
-    return this.plan(this.nextWeekdayOpen(now), 'AFTER_MARKET_CLOSE');
+    return this.plan(this.nextTradingDayOpen(now), 'AFTER_MARKET_CLOSE');
   }
 
-  private nextWeekdayOpen(from: DateTime): DateTime {
+  private nextTradingDayOpen(from: DateTime): DateTime {
     let day = from.startOf('day').plus({ days: 1 });
-    while (!WeekdayMarketScheduler.isWeekday(day)) {
+    while (!WeekdayMarketScheduler.isWeekday(day) || this.isHoliday(day)) {
       day = day.plus({ days: 1 });
     }
     return this.atTime(day, this.open);
+  }
+
+  private isHoliday(date: DateTime): boolean {
+    return this.holidays.has(date.toISODate() ?? '');
   }
 
   private atTime(day: DateTime, time: { hour: number; minute: number }): DateTime {

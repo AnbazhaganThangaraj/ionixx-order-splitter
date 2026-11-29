@@ -203,12 +203,20 @@ describe('createOrderSchema', () => {
       );
     });
 
-    it.each(['', '1ABC', 'AA PL', 'TOOLONGSYMBOL1', 'AAPL$'])('rejects symbol %p', (symbol) => {
-      expectValidationError(
-        withItem({ symbol, allocation: '60' }),
-        'portfolio[0].symbol',
-        /ticker/,
-      );
+    it.each(['', '1ABC', 'AA PL', 'TOOLONGSYMBOL1', 'AAPL$', 'A.-.-', 'BRK.', 'BRK..B', 'A-'])(
+      'rejects symbol %p',
+      (symbol) => {
+        expectValidationError(
+          withItem({ symbol, allocation: '60' }),
+          'portfolio[0].symbol',
+          /ticker/,
+        );
+      },
+    );
+
+    it.each(['BRK.B', 'BF-B', 'S100', 'GOOGL'])('accepts symbol %p', (symbol) => {
+      const command = parseOrThrow(createOrderSchema, withItem({ symbol, allocation: '60' }));
+      expect(command.portfolio[0]?.symbol).toBe(symbol);
     });
 
     it.each([

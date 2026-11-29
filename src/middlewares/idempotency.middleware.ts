@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import { AppError, ValidationError } from '../errors/app-error';
 import type { AuditLog, Logger } from '../utils/logger';
 import { getPartnerId, getRequestId, onResponseSettled } from '../utils/http';
-import { sha256Hex, stableStringify } from '../utils/crypto';
+import { fingerprintBody } from '../utils/crypto';
 import type { IdempotencyStore } from '../repositories/idempotency.store';
 
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
@@ -15,7 +15,8 @@ const SAFE_KEY = new RegExp(IDEMPOTENCY_KEY_PATTERN);
  *
  * - first request with a key  -> processed normally; a 2xx response is stored
  * - retry, same key + body    -> stored response replayed (Idempotent-Replayed: true)
- * - same key, different body  -> 422 IDEMPOTENCY_KEY_REUSED
+ * - same key, different body  -> 422 IDEMPOTENCY_KEY_REUSED (key order and number
+ *   formatting do not count: "100" and "100.00" are the same amount)
  * - retry while the first is still running -> 409 IDEMPOTENCY_REQUEST_IN_PROGRESS
  * - non-2xx outcomes are not stored, so a corrected request can reuse the key
  *
@@ -43,7 +44,7 @@ export const idempotency =
     const partnerId = getPartnerId(res.locals);
     const context = { requestId: getRequestId(res.locals), partnerId, idempotencyKey: key };
     const scope = `${partnerId}:${key}`;
-    const result = await store.begin(scope, sha256Hex(stableStringify(req.body)));
+    const result = await store.begin(scope, fingerprintBody(req.body));
 
     switch (result.kind) {
       case 'mismatch':

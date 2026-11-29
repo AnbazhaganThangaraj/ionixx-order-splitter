@@ -35,6 +35,10 @@ interface IdempotencyRecord {
 /**
  * Per-process store with time-based expiry. Node runs JavaScript on one thread,
  * so check-and-set inside begin() is atomic for a single instance.
+ *
+ * Memory is bounded: when `maxRecords` is reached, the oldest record is dropped to make
+ * room. Its key then simply stops being protected against duplicates, which is safer
+ * than refusing new orders or running out of memory.
  */
 export class InMemoryIdempotencyStore implements IdempotencyStore {
   private readonly records = new Map<string, IdempotencyRecord>();
@@ -42,6 +46,7 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
   constructor(
     private readonly clock: Clock,
     private readonly ttlMs: number,
+    private readonly maxRecords: number = Number.POSITIVE_INFINITY,
   ) {}
 
   begin(scope: string, requestHash: string): Promise<BeginResult> {
@@ -49,6 +54,7 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
     const existing = this.records.get(scope);
 
     if (existing === undefined) {
+      this.evictOldestIfFull();
       this.records.set(scope, { requestHash, expiresAt: this.now() + this.ttlMs });
       return Promise.resolve({ kind: 'started' });
     }
@@ -88,6 +94,13 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
       if (record.expiresAt > now) break;
       this.records.delete(scope);
     }
+  }
+
+  /** Map iteration order is insertion order, so the first key is the oldest record. */
+  private evictOldestIfFull(): void {
+    if (this.records.size < this.maxRecords) return;
+    const oldest = this.records.keys().next();
+    if (oldest.done !== true) this.records.delete(oldest.value);
   }
 
   private now(): number {

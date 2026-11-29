@@ -25,10 +25,12 @@ interface LimiterSpec {
   readonly limit: number;
   readonly windowMs: number;
   readonly errorCode: ErrorCode;
-  /** Start of the error message, e.g. "Too many requests from this IP address". */
+  /** Start of the error message, e.g. "Partner request quota exceeded". */
   readonly describe: string;
   /** Counter key; express-rate-limit's IP key (IPv6-safe) when omitted. */
   readonly keyGenerator?: (req: Request, res: Response) => string;
+  /** Count only responses with this status (e.g. 401); every request counts when omitted. */
+  readonly countOnlyStatus?: number;
 }
 
 /**
@@ -44,6 +46,15 @@ const createRateLimiter = (spec: LimiterSpec, audit: AuditLog): RequestHandler =
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     ...(spec.keyGenerator === undefined ? {} : { keyGenerator: spec.keyGenerator }),
+    ...(spec.countOnlyStatus === undefined
+      ? {}
+      : {
+          // Every request is counted on arrival, then un-counted once the response turns
+          // out not to have the given status.
+          skipSuccessfulRequests: true,
+          requestWasSuccessful: (_req: Request, res: Response) =>
+            res.statusCode !== spec.countOnlyStatus,
+        }),
     handler: (req, res, next) => {
       const partnerId = findPartnerId(res.locals);
       audit.record('rate_limit.exceeded', {
@@ -64,8 +75,11 @@ const createRateLimiter = (spec: LimiterSpec, audit: AuditLog): RequestHandler =
   });
 
 /**
- * Per client IP, BEFORE authentication: protects against floods and slows down API-key
- * guessing.
+ * Per client IP, BEFORE authentication, counting only FAILED authentication (401):
+ * slows down API-key guessing and anonymous floods (junk bodies are rejected with 401
+ * before being parsed). Authenticated traffic is governed by the partner quota alone, so
+ * a partner calling from one server IP, or many partners behind one proxy, can use their
+ * full quota.
  */
 export const apiRateLimit = (
   { windowMs, max }: RateLimitOptions,
@@ -77,7 +91,8 @@ export const apiRateLimit = (
       limit: max,
       windowMs,
       errorCode: 'RATE_LIMITED',
-      describe: 'Too many requests from this IP address',
+      describe: 'Too many failed authentication attempts from this IP address',
+      countOnlyStatus: 401,
     },
     audit,
   );

@@ -99,6 +99,22 @@ Response `201 Created` (with `Location: /api/v1/orders/{orderId}`):
 - `estimatedValue` – `quantity × price`, in cents
 - `residualAmount` – cash left over because the quantity was rounded down
 
+**When the order executes (`execution`)**
+
+`executeAt` is an ISO-8601 time with the exchange's UTC offset, `timeZone` names the
+exchange's zone, and `reason` says why:
+
+| `reason`             | Meaning                                                             |
+| -------------------- | ------------------------------------------------------------------- |
+| `MARKET_OPEN`        | The market is open now: execute immediately (at the request time)   |
+| `BEFORE_MARKET_OPEN` | Trading day, before the open: execute at today's open               |
+| `AFTER_MARKET_CLOSE` | Trading day, at or after the close: execute at the next trading day |
+| `WEEKEND`            | Saturday or Sunday: execute at the next trading day's open          |
+| `MARKET_HOLIDAY`     | A date in `MARKET_HOLIDAYS`: execute at the next trading day's open |
+
+Decisions use the exchange's time zone, so the caller's and the server's time zones do not
+matter.
+
 **Example: partner prices and a SELL order**
 
 ```bash
@@ -137,7 +153,9 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
 | Retry while the first is still being handled | `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`                                             |
 | First attempt failed (e.g. 400)              | Nothing is stored; the corrected request may reuse the key                        |
 
-Keys are scoped per partner and remembered for `IDEMPOTENCY_TTL_SECONDS` (24 h).
+"Same body" ignores key order and number formatting: `"100"`, `"100.00"` and `100` are the
+same amount. Keys are scoped per partner and remembered for `IDEMPOTENCY_TTL_SECONDS`
+(24 h), up to `MAX_IDEMPOTENCY_KEYS` (the oldest is dropped beyond that).
 
 ## List order history
 
@@ -192,22 +210,23 @@ are written for the developer reading them and say what was wrong and how to fix
 }
 ```
 
-| Status | `code`                            | When                                                        | Example message                                                                           |
-| ------ | --------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR`                | A field, query parameter or path parameter is invalid       | `Request validation failed: 2 problems found (see details)`                               |
-| 400    | `INVALID_JSON`                    | Body is not valid JSON (details give the position)          | `Request body is not valid JSON; send a JSON object`                                      |
-| 400    | `BAD_REQUEST`                     | Body cannot be read, e.g. a corrupt gzip/br body            | `Request body could not be read: Decompression failed`                                    |
-| 401    | `UNAUTHORIZED`                    | API key missing or wrong (when auth is enabled)             | `API key is missing: send your key in the X-API-Key header`                               |
-| 404    | `NOT_FOUND`                       | Unknown order id (or another partner's), or unknown route   | `Order 3f2b… not found`                                                                   |
-| 405    | `METHOD_NOT_ALLOWED`              | Known route, unsupported method (`Allow` header is set)     | `Method DELETE is not allowed on /api/v1/orders; allowed: GET, POST, HEAD, OPTIONS`       |
-| 409    | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | Same `Idempotency-Key` is still being processed             | `A request with this Idempotency-Key is still being processed; retry shortly`             |
-| 413    | `PAYLOAD_TOO_LARGE`               | Body larger than 100 kb                                     | `Request body is too large (limit 100kb)`                                                 |
-| 415    | `UNSUPPORTED_MEDIA_TYPE`          | Not JSON, or unsupported charset / `Content-Encoding`       | `Content-Type must be application/json (got "text/plain")`                                |
-| 422    | `ORDER_NOT_EXECUTABLE`            | Every stock rounds down to zero shares: nothing would trade | `Order would not trade anything: … Increase totalAmount.`                                 |
-| 422    | `IDEMPOTENCY_KEY_REUSED`          | `Idempotency-Key` reused with a different body              | `…; use a new key for a new request, or resend the original body…`                        |
-| 429    | `RATE_LIMITED`                    | Too many requests from this IP (`Retry-After` is set)       | `Too many requests from this IP address (limit 100 per 1 min); retry in 42 s`             |
-| 429    | `PARTNER_QUOTA_EXCEEDED`          | The partner's quota is used up (`Retry-After` is set)       | `Partner request quota exceeded (limit 600 per 1 min); retry in 42 s`                     |
-| 500    | `INTERNAL_ERROR`                  | Unexpected failure; details are logged, never returned      | `An unexpected error occurred. Please retry later; … contact support with the requestId.` |
+| Status | `code`                            | When                                                                                 | Example message                                                                                     |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`                | A field, query parameter or path parameter is invalid                                | `Request validation failed: 2 problems found (see details)`                                         |
+| 400    | `INVALID_JSON`                    | Body is not valid JSON (details give the position)                                   | `Request body is not valid JSON; send a JSON object`                                                |
+| 400    | `BAD_REQUEST`                     | Body cannot be read, e.g. a corrupt gzip/br body                                     | `Request body could not be read: Decompression failed`                                              |
+| 401    | `UNAUTHORIZED`                    | API key missing or wrong (when auth is enabled)                                      | `API key is missing: send your key in the X-API-Key header`                                         |
+| 404    | `NOT_FOUND`                       | Unknown order id (or another partner's), or unknown route                            | `Order 3f2b… not found`                                                                             |
+| 405    | `METHOD_NOT_ALLOWED`              | Known route, unsupported method (`Allow` header is set)                              | `Method DELETE is not allowed on /api/v1/orders; allowed: GET, POST, HEAD, OPTIONS`                 |
+| 409    | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | Same `Idempotency-Key` is still being processed                                      | `A request with this Idempotency-Key is still being processed; retry shortly`                       |
+| 413    | `PAYLOAD_TOO_LARGE`               | Body larger than 100 kb                                                              | `Request body is too large (limit 100kb)`                                                           |
+| 415    | `UNSUPPORTED_MEDIA_TYPE`          | Not JSON, or unsupported charset / `Content-Encoding`                                | `Content-Type must be application/json (got "text/plain")`                                          |
+| 422    | `ORDER_NOT_EXECUTABLE`            | Every stock rounds down to zero shares: nothing would trade                          | `Order would not trade anything: … Increase totalAmount.`                                           |
+| 422    | `IDEMPOTENCY_KEY_REUSED`          | `Idempotency-Key` reused with a different body                                       | `…; use a new key for a new request, or resend the original body…`                                  |
+| 429    | `RATE_LIMITED`                    | Too many failed authentication attempts from this IP (`Retry-After` is set)          | `Too many failed authentication attempts from this IP address (limit 100 per 1 min); retry in 42 s` |
+| 503    | `STORAGE_FULL`                    | The in-memory order store is full (`MAX_STORED_ORDERS`); no new orders until restart | `Order storage is full (100000 orders, MAX_STORED_ORDERS). ...`                                     |
+| 429    | `PARTNER_QUOTA_EXCEEDED`          | The partner's quota is used up (`Retry-After` is set)                                | `Partner request quota exceeded (limit 600 per 1 min); retry in 42 s`                               |
+| 500    | `INTERNAL_ERROR`                  | Unexpected failure; details are logged, never returned                               | `An unexpected error occurred. Please retry later; … contact support with the requestId.`           |
 
 The full list of codes lives in `src/errors/error-codes.ts`; the OpenAPI document and
 the contract tests use it, so an undocumented code cannot reach a client.

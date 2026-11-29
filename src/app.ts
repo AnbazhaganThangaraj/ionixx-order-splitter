@@ -63,10 +63,14 @@ export const createApp = (config: AppConfig, deps: AppDependencies = {}): Expres
   const lifecycle = deps.lifecycle ?? new AppLifecycle();
   const idempotencyStore =
     deps.idempotencyStore ??
-    new InMemoryIdempotencyStore(clock, config.idempotency.ttlSeconds * 1000);
+    new InMemoryIdempotencyStore(
+      clock,
+      config.idempotency.ttlSeconds * 1000,
+      config.idempotency.maxKeys,
+    );
 
   const orderService = new OrderService({
-    repository: deps.repository ?? new InMemoryOrderRepository(),
+    repository: deps.repository ?? new InMemoryOrderRepository(config.storage.maxOrders),
     calculator: new OrderCalculator(config.order),
     scheduler: deps.scheduler ?? new WeekdayMarketScheduler(config.market),
     clock,

@@ -20,8 +20,11 @@ export const ORDER_LIMITS = {
   defaultPageSize: 20,
 } as const;
 
-/** Exchange tickers: letters/digits plus "." or "-" for share classes (e.g. BRK.B). */
-const SYMBOL_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
+/**
+ * Exchange tickers, max 12 characters: a letter, then letters/digits, optionally one "."
+ * or "-" share-class suffix (e.g. BRK.B, BF-B). Rejects nonsense such as "A.-.-".
+ */
+const SYMBOL_PATTERN = /^(?=.{1,12}$)[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)?$/;
 
 // ---------------------------------------------------------------------------
 // POST /api/v1/orders

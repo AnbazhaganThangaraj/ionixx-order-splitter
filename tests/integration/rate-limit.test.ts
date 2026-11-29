@@ -1,15 +1,22 @@
 import request from 'supertest';
 import { buildTestApp } from '../helpers/test-app';
 
-describe('Rate limiting', () => {
-  it('returns 429 with Retry-After once the limit is reached', async () => {
-    const { app } = buildTestApp({ RATE_LIMIT_MAX: '2', RATE_LIMIT_WINDOW_MS: '60000' });
+describe('Per-IP limit (failed authentication only)', () => {
+  const KEY = 'key-for-partner-a-0123456789abcdef';
 
-    const first = await request(app).get('/api/v1/orders');
-    const second = await request(app).get('/api/v1/orders');
-    const third = await request(app).get('/api/v1/orders');
+  it('returns 429 with Retry-After once too many attempts failed authentication', async () => {
+    const { app } = buildTestApp({
+      API_KEYS: `partner-a:${KEY}`,
+      RATE_LIMIT_MAX: '2',
+      RATE_LIMIT_WINDOW_MS: '60000',
+    });
+    const guess = (key: string) => request(app).get('/api/v1/orders').set('X-API-Key', key);
 
-    expect([first.status, second.status]).toEqual([200, 200]);
+    const first = await guess('guess-1');
+    const second = await guess('guess-2');
+    const third = await guess('guess-3');
+
+    expect([first.status, second.status]).toEqual([401, 401]);
     // IETF draft-8 headers, e.g. RateLimit: "ip"; r=1; t=60, "partner"; r=599; t=60
     expect(first.headers.ratelimit).toMatch(/"ip"; r=1; t=\d+/);
     expect(first.headers['ratelimit-policy']).toMatch(/q=2; w=60/);
@@ -19,17 +26,26 @@ describe('Rate limiting', () => {
     expect(third.body.requestId).toEqual(expect.any(String));
   });
 
-  it('counts failed authentication attempts too (slows down key guessing)', async () => {
+  it('does not count authenticated requests: a partner can use its full quota from one IP', async () => {
     const { app } = buildTestApp({
+      API_KEYS: `partner-a:${KEY}`,
       RATE_LIMIT_MAX: '2',
-      API_KEYS: 'partner-a:key-for-partner-a-0123456789abcdef',
+      PARTNER_RATE_LIMIT_MAX: '5',
     });
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      statuses.push((await request(app).get('/api/v1/orders').set('X-API-Key', KEY)).status);
+    }
+    // 5 allowed by the partner quota; the 6th is the partner quota, not the IP limit.
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+  });
 
-    await request(app).get('/api/v1/orders').set('X-API-Key', 'guess-1');
-    await request(app).get('/api/v1/orders').set('X-API-Key', 'guess-2');
-    const third = await request(app).get('/api/v1/orders').set('X-API-Key', 'guess-3');
-
-    expect(third.status).toBe(429);
+  it('does not count authenticated client errors (400) either', async () => {
+    const { app } = buildTestApp({ API_KEYS: `partner-a:${KEY}`, RATE_LIMIT_MAX: '1' });
+    for (let i = 0; i < 3; i++) {
+      const response = await request(app).get('/api/v1/orders?limit=0').set('X-API-Key', KEY);
+      expect(response.status).toBe(400);
+    }
   });
 
   it('does not rate-limit health checks', async () => {

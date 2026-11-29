@@ -119,7 +119,7 @@ flowchart TD
     which -- "/api/v1/orders" --> nostore["noStore<br/>Cache-Control: no-store"]
     which -- "anything else" --> nf["notFound -> 404"]
 
-    nostore --> ipl{"apiRateLimit<br/>per IP"}
+    nostore --> ipl{"apiRateLimit<br/>per IP, failed auth only"}
     ipl -- "over limit" --> e429a["429 RATE_LIMITED"]
     ipl -- ok --> auth{"apiKeyAuth<br/>X-API-Key vs SHA-256 hashes"}
     auth -- "missing / invalid" --> e401["401 UNAUTHORIZED"]
@@ -304,18 +304,21 @@ flowchart TD
 
 `WeekdayMarketScheduler` decides in the exchange's time zone (default New York,
 09:30–16:00), so the result is correct whatever the server's or partner's time zone and
-across daylight-saving changes. Public holidays are not considered.
+across daylight-saving changes. A trading day is a weekday not listed in
+`MARKET_HOLIDAYS`; early closes are not modelled.
 
 ```mermaid
 flowchart TD
     t["request time"] --> tz["convert to exchange time zone<br/>(Luxon, DST-aware)"]
     tz --> wd{"Monday-Friday?"}
-    wd -- "no" --> wk["next Monday at open<br/>reason WEEKEND"]
-    wd -- yes --> beforeOpen{"before open?"}
+    wd -- "no" --> wk["next trading day at open<br/>reason WEEKEND"]
+    wd -- yes --> hol{"holiday?"}
+    hol -- yes --> hd["next trading day at open<br/>reason MARKET_HOLIDAY"]
+    hol -- no --> beforeOpen{"before open?"}
     beforeOpen -- yes --> today["today at open<br/>reason BEFORE_MARKET_OPEN"]
     beforeOpen -- no --> beforeClose{"before close?"}
     beforeClose -- yes --> now["immediately (request time)<br/>reason MARKET_OPEN"]
-    beforeClose -- "no (at/after close)" --> next["next weekday at open<br/>reason AFTER_MARKET_CLOSE"]
+    beforeClose -- "no (at/after close)" --> next["next trading day at open<br/>reason AFTER_MARKET_CLOSE"]
 ```
 
 ## LLD 6 — Error handling
@@ -351,7 +354,7 @@ flowchart LR
     subgraph proc["Process level (server.ts)"]
         ur["unhandledRejection /<br/>uncaughtException"] --> fatal["fatal log, readiness 503,<br/>drain 3 s, exit 1"]
         le["listen error<br/>e.g. port in use"] --> exit1["fatal log, exit 1"]
-        sig["SIGTERM / SIGINT"] --> graceful["readiness 503, finish in-flight,<br/>exit 0 (force after 10 s)"]
+        sig["SIGTERM / SIGINT"] --> graceful["readiness 503, wait SHUTDOWN_DELAY_MS,<br/>finish in-flight, exit 0<br/>(force after SHUTDOWN_TIMEOUT_MS)"]
     end
 ```
 

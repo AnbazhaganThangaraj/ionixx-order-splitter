@@ -44,9 +44,9 @@ describe('Audit events', () => {
   });
 
   it('records rate_limit.exceeded', async () => {
-    const { app, logs } = buildTestApp({ RATE_LIMIT_MAX: '1' });
-    await request(app).get(ORDERS);
-    await request(app).get(ORDERS);
+    const { app, logs } = buildTestApp({ API_KEYS: `partner-a:${KEY}`, RATE_LIMIT_MAX: '1' });
+    await request(app).get(ORDERS).set('X-API-Key', 'wrong');
+    await request(app).get(ORDERS).set('X-API-Key', 'wrong');
 
     expect(auditEvents(logs).find((l) => l.event === 'rate_limit.exceeded')).toMatchObject({
       scope: 'ip',
