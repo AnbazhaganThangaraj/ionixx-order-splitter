@@ -99,7 +99,8 @@ so the core solution comes first and the production extras live in `docs/`.
 
 - History is **per process and in memory**, newest first, with limit/offset paging, and is
   lost on restart, as the brief requires. Rate-limit counters and idempotency records are
-  in memory for the same reason.
+  in memory for the same reason. Memory is capped: beyond `MAX_STORED_ORDERS` new orders
+  get `503 STORAGE_FULL`, and beyond `MAX_IDEMPOTENCY_KEYS` the oldest key is dropped.
 - **Clients are partner servers, not browsers**: no CORS, and authentication by API key
   is acceptable for a POC. Each partner sees only its own orders. Authentication **fails
   closed**: the app will not start without keys unless `AUTH_DISABLED=true` is set
@@ -149,6 +150,11 @@ so the core solution comes first and the production extras live in `docs/`.
     types into the domain, introduced interfaces for the calculator and the use cases, and
     made business failures domain errors mapped to HTTP at the edge, which also made
     `OrderService` easy to unit test with fakes.
+- **Defects found by a second independent review**, before sharing the repository: the
+  per-IP rate limit (100/min) ran before the per-partner quota (600/min), so a partner
+  calling from one server IP could never reach its own quota. The per-IP limit now counts
+  only failed authentication, which is its real purpose. The same review led to the
+  memory caps, the holiday list and the shutdown delay (sections 2 and 4).
 - **Performance as data grows.** The first load test showed that listing history slowed
   down as orders accumulated: at ~146,000 stored orders `GET /orders?limit=20` managed only
   123 requests/s with a p99 of 4.4 s, because every call copied and reversed all orders to
@@ -156,8 +162,9 @@ so the core solution comes first and the production extras live in `docs/`.
   the store to keep per-partner id lists so a page is a slice from the end, and made the
   expiry sweep stop at the first unexpired record: history paging went to ~5,900 req/s
   with a p99 of 16 ms at ~176,000 orders, and create-with-key throughput doubled. Memory
-  still grows with every order (~1.5 GB at ~176,000), which is inherent to the in-memory
-  design and a reason for a database in production.
+  grew with every order (~1.5 GB at ~176,000). A later review flagged that as a
+  denial-of-service risk, so memory is now capped by `MAX_STORED_ORDERS` and
+  `MAX_IDEMPOTENCY_KEYS`; in production a database removes the limit.
 - **Keeping documentation honest.** A hand-written OpenAPI document drifts. Contract tests
   now validate real responses against it and fail if any documented response or error
   code is never exercised; I confirmed they catch drift by removing a field from the docs.
@@ -179,14 +186,15 @@ change to run it for real, grouped by concern. The target architecture is drawn 
 **Already in place in this repository**
 
 - API-key authentication that fails closed (only SHA-256 hashes stored, constant-time
-  comparison, rotation), per-partner data isolation, per-IP and per-partner rate limits
-  applied before any request body is parsed, idempotency keys,
+  comparison, rotation), per-partner data isolation, a per-IP limit on failed
+  authentication and a per-partner quota (both before any request body is parsed),
+  `Idempotency-Key` support, memory caps on stored orders and keys,
   helmet security headers, `no-store` caching, strict validation, request size limits and
   server timeouts.
 - Structured JSON logs with request ids and response times, plus audit events for failed
   authentication, rate limiting, order creation and idempotency conflicts.
-- Liveness/readiness probes, graceful shutdown, fatal-error handling, fail-fast
-  configuration.
+- Liveness/readiness probes, graceful shutdown with a configurable delay for load
+  balancers, fatal-error handling, fail-fast configuration.
 - A repeatable load test (`npm run perf`) with documented results: a 2-stock order costs
   ~0.15 ms of server time, ~8,000 creates/s from one process at 50 concurrent connections
   (p99 11 ms) on a 4-vCPU VM.
@@ -206,7 +214,8 @@ change to run it for real, grouped by concern. The target architecture is drawn 
   requests with timestamp and nonce) instead of static keys; keys in a secrets manager
   with automatic rotation.
 - **Edge:** API gateway with TLS termination, WAF and DDoS protection.
-- **Market correctness:** a real exchange calendar (holidays, half days), live market data
+- **Market correctness:** an exchange calendar feed, adding early closes and future years
+  (holidays are already configurable), live market data
   with price timestamps and staleness checks, limits on how far a partner price may differ
   from the market, holdings checks for SELL, minimum order sizes per symbol.
 - **Execution:** sending orders to a broker asynchronously through a durable queue or the
